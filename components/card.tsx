@@ -67,7 +67,7 @@ export function ContentCard({ item, showImage = false }: { item: ExplorerItem; s
       </div>
       {showImage && item.imageUrl ? (
         <div className="relative mt-5 aspect-video overflow-hidden rounded-md border hairline bg-[var(--surface-support)]">
-          <Image src={resolvePortfolioMedia(item.imageUrl)} alt={`${item.title} preview`} fill sizes="(min-width: 1024px) 24rem, 90vw" className="object-cover" />
+          <Image src={resolvePortfolioMedia(item.imageUrl)} unoptimized={resolvePortfolioMedia(item.imageUrl).startsWith("/api/media/")} alt={`${item.title} preview`} fill sizes="(min-width: 1024px) 24rem, 90vw" className="object-cover" />
         </div>
       ) : null}
       <h3 className="mt-6 text-2xl font-semibold tracking-[-0.025em]">

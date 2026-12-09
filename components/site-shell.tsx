@@ -59,6 +59,7 @@ export async function SiteShell({ children, profile: requestedProfile }: { child
                 {profileImage ? (
                   <Image
                     src={profileImage}
+                    unoptimized={profileImage.startsWith("/api/media/")}
                     alt={`${profile.name} portrait`}
                     fill
                     sizes="44px"

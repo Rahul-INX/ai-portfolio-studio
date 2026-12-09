@@ -50,6 +50,7 @@ export default async function HomePage() {
               {profileImage ? (
                 <Image
                   src={profileImage}
+                  unoptimized={profileImage.startsWith("/api/media/")}
                   alt={`${profile.name} portrait`}
                   fill
                   priority
