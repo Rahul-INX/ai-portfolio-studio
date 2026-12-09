@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import Script from "next/script";
+import { SpeedInsights } from "@vercel/speed-insights/next";
 import { getSiteProfile } from "@/lib/content";
 import { publicProfileCopy, publicProfileSummary } from "@/lib/public-copy";
 import { safeSiteProfile } from "@/lib/safe-content";
@@ -83,6 +84,7 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
           {themeScript}
         </Script>
         {children}
+        <SpeedInsights />
       </body>
     </html>
   );
