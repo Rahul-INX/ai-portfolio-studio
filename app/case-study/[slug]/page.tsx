@@ -7,7 +7,7 @@ import { ScrollAnalytics } from "@/components/scroll-analytics";
 import { SiteShell } from "@/components/site-shell";
 import { getCaseStudies, getExplorerItems } from "@/lib/content";
 import { slugifySection } from "@/lib/citations";
-import { resolvePortfolioMedia } from "@/lib/media";
+import { resolveOptimizedPortfolioMedia } from "@/lib/media";
 
 export async function generateStaticParams() {
   return (await getCaseStudies()).map((item) => ({ slug: item.slug }));
@@ -59,7 +59,7 @@ export default async function CaseStudyPage({ params }: { params: Promise<{ slug
           {item.imageUrl ? (
             // eslint-disable-next-line @next/next/no-img-element
             <img
-              src={resolvePortfolioMedia(item.imageUrl)}
+              src={resolveOptimizedPortfolioMedia(item.imageUrl)}
               alt={`${item.title} case study visual`}
               className="mt-8 max-h-[560px] w-full rounded-md border hairline object-cover"
             />

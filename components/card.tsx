@@ -8,7 +8,7 @@ import { ContextualEditLink } from "@/components/contextual-edit-link";
 import { useEditMode } from "@/components/edit-mode-provider";
 import { InlineContentField } from "@/components/inline-content-field";
 import { markdownToPlainText } from "@/lib/markdown";
-import { resolvePortfolioMedia } from "@/lib/media";
+import { resolveOptimizedPortfolioMedia } from "@/lib/media";
 import { projectProof } from "@/lib/project-evidence";
 
 const kindLabel: Record<ExplorerItem["kind"], string> = {
@@ -39,6 +39,7 @@ export function ContentCard({ item, showImage = false }: { item: ExplorerItem; s
   const summary = "summary" in item ? item.summary : item.excerpt;
   const readableSummary = markdownToPlainText(summary);
   const projectMetric = item.kind === "project" ? item.metrics.find((metric) => metric.accent) ?? item.metrics[0] : undefined;
+  const imageUrl = resolveOptimizedPortfolioMedia(item.imageUrl);
   const evidence =
     item.kind === "project" ? item.businessImpact :
     item.kind === "case-study" ? item.businessValue :
@@ -67,7 +68,7 @@ export function ContentCard({ item, showImage = false }: { item: ExplorerItem; s
       </div>
       {showImage && item.imageUrl ? (
         <div className="relative mt-5 aspect-video overflow-hidden rounded-md border hairline bg-[var(--surface-support)]">
-          <Image src={resolvePortfolioMedia(item.imageUrl)} unoptimized={resolvePortfolioMedia(item.imageUrl).startsWith("/api/media/")} alt={`${item.title} preview`} fill sizes="(min-width: 1024px) 24rem, 90vw" className="object-cover" />
+          <Image src={imageUrl} unoptimized={imageUrl.startsWith("/api/media/")} alt={`${item.title} preview`} fill sizes="(min-width: 1024px) 24rem, 90vw" className="object-cover" />
         </div>
       ) : null}
       <h3 className="mt-6 text-2xl font-semibold tracking-[-0.025em]">

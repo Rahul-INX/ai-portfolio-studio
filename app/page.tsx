@@ -10,7 +10,7 @@ import { EditableHero } from "@/components/editable-hero";
 import { EditableAchievements } from "@/components/editable-achievements";
 import { RecruiterBrief } from "@/components/recruiter-brief";
 import { getAchievements, getProjects, getSiteProfile } from "@/lib/content";
-import { isRenderableProfileImage } from "@/lib/media";
+import { isRenderableProfileImage, resolveOptimizedPortfolioMedia } from "@/lib/media";
 import { projectProof } from "@/lib/project-evidence";
 import { publicProfileCopy } from "@/lib/public-copy";
 
@@ -49,7 +49,7 @@ export default async function HomePage() {
             <div className="relative mx-auto aspect-[4/5] w-full max-w-[13.5rem] overflow-hidden rounded-xl bg-[var(--panel-strong)] lg:mx-0 lg:ml-auto">
               {profileImage ? (
                 <Image
-                  src={profileImage}
+                  src={resolveOptimizedPortfolioMedia(profileImage)}
                   unoptimized={profileImage.startsWith("/api/media/")}
                   alt={`${profile.name} portrait`}
                   fill

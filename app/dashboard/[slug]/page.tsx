@@ -5,7 +5,7 @@ import { RelatedItems } from "@/components/related-items";
 import { ScrollAnalytics } from "@/components/scroll-analytics";
 import { SiteShell } from "@/components/site-shell";
 import { getDashboards, getExplorerItems } from "@/lib/content";
-import { resolvePortfolioMedia } from "@/lib/media";
+import { resolveOptimizedPortfolioMedia } from "@/lib/media";
 
 export async function generateStaticParams() {
   return (await getDashboards()).map((item) => ({ slug: item.slug }));
@@ -38,7 +38,7 @@ export default async function DashboardPage({ params }: { params: Promise<{ slug
           ) : item.imageUrl ? (
             // eslint-disable-next-line @next/next/no-img-element
             <img
-              src={resolvePortfolioMedia(item.imageUrl)}
+              src={resolveOptimizedPortfolioMedia(item.imageUrl)}
               alt={`${item.title} dashboard preview`}
               className="max-h-[560px] w-full rounded-lg border hairline bg-[var(--panel-strong)] object-contain p-2 shadow-xl shadow-ink-950/10"
             />

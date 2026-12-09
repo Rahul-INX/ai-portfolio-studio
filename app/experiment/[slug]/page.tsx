@@ -7,7 +7,7 @@ import { SiteShell } from "@/components/site-shell";
 import { getExperiments, getExplorerItems } from "@/lib/content";
 import { slugifySection } from "@/lib/citations";
 import { renderMarkdownToHtml } from "@/lib/markdown";
-import { resolvePortfolioMedia } from "@/lib/media";
+import { resolveOptimizedPortfolioMedia } from "@/lib/media";
 
 export async function generateStaticParams() {
   return (await getExperiments()).map((item) => ({ slug: item.slug }));
@@ -47,7 +47,7 @@ export default async function ExperimentPage({ params }: { params: Promise<{ slu
         {item.imageUrl ? (
           // eslint-disable-next-line @next/next/no-img-element
           <img
-            src={resolvePortfolioMedia(item.imageUrl)}
+              src={resolveOptimizedPortfolioMedia(item.imageUrl)}
             alt={`${item.title} experiment visual`}
             className="mt-8 max-h-[560px] w-full rounded-md border hairline object-cover"
           />

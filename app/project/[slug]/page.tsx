@@ -6,7 +6,7 @@ import { ScrollAnalytics } from "@/components/scroll-analytics";
 import { SiteShell } from "@/components/site-shell";
 import { getExplorerItems, getProjects } from "@/lib/content";
 import { renderMarkdownToHtml } from "@/lib/markdown";
-import { resolvePortfolioMedia } from "@/lib/media";
+import { resolveOptimizedPortfolioMedia } from "@/lib/media";
 import { projectProof } from "@/lib/project-evidence";
 
 export async function generateStaticParams() {
@@ -76,7 +76,7 @@ export default async function ProjectDetailPage({ params }: { params: Promise<{ 
           {project.imageUrl ? (
             // eslint-disable-next-line @next/next/no-img-element
             <img
-              src={resolvePortfolioMedia(project.imageUrl)}
+              src={resolveOptimizedPortfolioMedia(project.imageUrl)}
               alt={`${project.title} preview`}
               className="mt-8 max-h-[560px] w-full rounded-md border hairline object-cover"
             />

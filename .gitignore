@@ -57,6 +57,10 @@ docs/work/*
 !docs/work/portfolio-product-audit.md
 !docs/work/google-drive-media-feasibility.md
 !docs/work/reference-portfolio-comparative-audit.md
+!docs/api/
+!docs/api/google-drive-media-upload.openapi.yaml
+!docs/migrations/
+!docs/migrations/2026-12-09-private-card-image-derivatives.md
 # Dependencies
 node_modules/
 
