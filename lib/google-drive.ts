@@ -26,7 +26,7 @@ export function driveAuthorizationUrl(state: string) {
 async function tokenRequest(params: URLSearchParams) {
   const response = await fetch("https://oauth2.googleapis.com/token", { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" }, body: params });
   if (!response.ok) throw new Error("Google could not authorize this Drive connection.");
-  return response.json() as Promise<{ access_token?: string; refresh_token?: string }>;
+  return response.json() as Promise<{ access_token?: string; refresh_token?: string; expires_in?: number }>;
 }
 
 export async function exchangeDriveCode(code: string) {
@@ -36,12 +36,23 @@ export async function exchangeDriveCode(code: string) {
   return { accessToken: tokens.access_token, refreshToken: tokens.refresh_token };
 }
 
+let cachedToken: { key: string; token: string; expiresAt: number } | undefined;
+let pendingToken: { key: string; promise: Promise<string> } | undefined;
+
 async function accessToken(connection: DriveConnection) {
   if (!googleDriveConfigured()) throw new Error("Google Drive OAuth is not configured on this environment.");
-  const refreshToken = decryptApiKey(connection);
-  const tokens = await tokenRequest(new URLSearchParams({ client_id: process.env.GOOGLE_DRIVE_CLIENT_ID!, client_secret: process.env.GOOGLE_DRIVE_CLIENT_SECRET!, refresh_token: refreshToken, grant_type: "refresh_token" }));
-  if (!tokens.access_token) throw new Error("Google Drive connection expired. Reconnect Drive in the CMS.");
-  return tokens.access_token;
+  const key = `${connection.encryptedValue}:${connection.iv}:${connection.authTag}`;
+  if (cachedToken?.key === key && cachedToken.expiresAt > Date.now()) return cachedToken.token;
+  if (pendingToken?.key === key) return pendingToken.promise;
+  const promise = (async () => {
+    const refreshToken = decryptApiKey(connection);
+    const tokens = await tokenRequest(new URLSearchParams({ client_id: process.env.GOOGLE_DRIVE_CLIENT_ID!, client_secret: process.env.GOOGLE_DRIVE_CLIENT_SECRET!, refresh_token: refreshToken, grant_type: "refresh_token" }));
+    if (!tokens.access_token) throw new Error("Google Drive connection expired. Reconnect Drive in the CMS.");
+    cachedToken = { key, token: tokens.access_token, expiresAt: Date.now() + Math.max(0, (tokens.expires_in ?? 0) - 60) * 1000 };
+    return tokens.access_token;
+  })();
+  pendingToken = { key, promise };
+  try { return await promise; } finally { if (pendingToken?.promise === promise) pendingToken = undefined; }
 }
 
 async function driveJson<T>(url: string, token: string, init?: RequestInit) {
@@ -145,8 +156,17 @@ export async function downloadDriveAsset(externalId: string) {
   const connection = await getDriveConnection();
   if (!connection) throw new Error("Google Drive is not connected.");
   const token = await accessToken(connection);
-  const response = await fetch(`https://www.googleapis.com/drive/v3/files/${encodeURIComponent(externalId)}?alt=media`, { headers: { Authorization: `Bearer ${token}` } });
-  if (!response.ok || !response.body) throw new Error("Google Drive media is temporarily unavailable.");
+  const url = `https://www.googleapis.com/drive/v3/files/${encodeURIComponent(externalId)}?alt=media`;
+  let response = await fetch(url, { headers: { Authorization: `Bearer ${token}` } });
+  if (response.status === 401) {
+    if (cachedToken?.token === token) cachedToken = undefined;
+    const refreshed = await accessToken(connection);
+    response = await fetch(url, { headers: { Authorization: `Bearer ${refreshed}` } });
+  }
+  if (!response.ok || !response.body) {
+    if (response.status === 401) cachedToken = undefined;
+    throw new Error("Google Drive media is temporarily unavailable.");
+  }
   return response;
 }
 
