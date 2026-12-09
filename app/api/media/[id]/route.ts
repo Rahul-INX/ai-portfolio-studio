@@ -12,12 +12,11 @@ export async function GET(_request: Request, { params }: { params: Promise<{ id:
   const asset = await prisma.mediaAsset.findUnique({ where: { id } });
   if (!asset || asset.trashedAt) return NextResponse.json({ error: "Media not found." }, { status: 404 });
   const url = `/api/media/${encodeURIComponent(id)}`;
-  const session = await getServerSession(authOptions);
-  const references = await mediaReferences(url);
+  const [session, references] = await Promise.all([getServerSession(authOptions), mediaReferences(url, true)]);
   if (!references.public && !isAdminSession(session)) return NextResponse.json({ error: "Media not found." }, { status: 404 });
   try {
     const file = await downloadDriveAsset(asset.externalId);
-    return new Response(file.body, { headers: { "Content-Type": asset.contentType, "Content-Length": String(asset.size), "Content-Disposition": asset.contentType.startsWith("image/") ? "inline" : `attachment; filename*=UTF-8''${encodeURIComponent(asset.fileName)}`, "Cache-Control": "public, max-age=31536000, immutable", "X-Content-Type-Options": "nosniff" } });
+    return new Response(file.body, { headers: { "Content-Type": asset.contentType, "Content-Length": String(asset.size), "Content-Disposition": asset.contentType.startsWith("image/") ? "inline" : `attachment; filename*=UTF-8''${encodeURIComponent(asset.fileName)}`, "Cache-Control": references.public ? "public, max-age=31536000, immutable" : "private, no-store", "X-Content-Type-Options": "nosniff" } });
   } catch { return NextResponse.json({ error: "Media is temporarily unavailable." }, { status: 503 }); }
 }
 
