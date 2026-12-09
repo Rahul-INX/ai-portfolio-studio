@@ -13,7 +13,8 @@ test("Drive downloads share refreshes and recover from a rejected token", async 
   let rejectNext = false;
   const originalFetch = globalThis.fetch;
   globalThis.fetch = async (input) => {
-    if (String(input).includes("oauth2.googleapis.com")) {
+    const url = new URL(String(input));
+    if (url.origin === "https://oauth2.googleapis.com" && url.pathname === "/token") {
       refreshes++;
       return Response.json({ access_token: `token-${refreshes}`, expires_in: 3600 });
     }
