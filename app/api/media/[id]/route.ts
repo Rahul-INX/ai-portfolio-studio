@@ -9,13 +9,17 @@ import { prisma } from "@/lib/prisma";
 
 export const runtime = "nodejs";
 
+function notFoundResponse() {
+  return NextResponse.json({ error: "Media not found." }, { status: 404, headers: { "Cache-Control": mediaCacheControl(false), "X-Content-Type-Options": "nosniff" } });
+}
+
 export async function GET(request: Request, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   const asset = await prisma.mediaAsset.findUnique({ where: { id } });
-  if (!asset || asset.trashedAt) return NextResponse.json({ error: "Media not found." }, { status: 404 });
+  if (!asset || asset.trashedAt) return notFoundResponse();
   const url = `/api/media/${encodeURIComponent(id)}`;
   const [session, references] = await Promise.all([getServerSession(authOptions), mediaReferences(url, true)]);
-  if (!references.public && !isAdminSession(session)) return NextResponse.json({ error: "Media not found." }, { status: 404 });
+  if (!references.public && !isAdminSession(session)) return notFoundResponse();
   const optimizedVariant = new URL(request.url).searchParams.get("variant") === "optimized";
   // shortcut: uploaded Drive IDs are treated as immutable; if in-place edits are added, include Drive version metadata in this validator.
   const etag = mediaEtag(asset.externalId, asset.size, `${asset.contentType}-${optimizedVariant ? asset.optimizedImageExternalId ?? "webp-v1" : "original"}`);
