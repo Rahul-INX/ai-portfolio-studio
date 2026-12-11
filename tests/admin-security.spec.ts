@@ -1,4 +1,4 @@
-import { expect, test, type BrowserContext } from "@playwright/test";
+import { expect, request, test, type BrowserContext } from "@playwright/test";
 import { encode } from "next-auth/jwt";
 import { randomUUID } from "node:crypto";
 
@@ -76,6 +76,55 @@ test("an authenticated non-admin cannot open or mutate the CMS", async ({ contex
   for (const denied of deniedWrites) {
     expect(denied.status()).toBe(403);
     expect(await denied.json()).toEqual({ error: "Forbidden" });
+  }
+});
+
+test("database fallback files follow content visibility and revalidate public caches", async ({ context, page }) => {
+  await authenticate(context, "ADMIN");
+  const anonymous = await request.newContext({ baseURL: "http://127.0.0.1:3100" });
+  const upload = await page.request.post("/api/media", {
+    multipart: { file: { name: "access-check.jpg", mimeType: "image/jpeg", buffer: Buffer.from("temporary access check") } },
+  });
+  expect(upload.status()).toBe(201);
+  const mediaUrl = (await upload.json()).url as string;
+  const slug = `media-access-${randomUUID()}`;
+  let projectId: string | undefined;
+
+  try {
+    const privateResponse = await anonymous.get(mediaUrl);
+    expect(privateResponse.status()).toBe(404);
+    expect(privateResponse.headers()["cache-control"]).toBe("private, no-store");
+
+    const adminResponse = await page.request.get(mediaUrl);
+    expect(adminResponse.status()).toBe(200);
+    expect(adminResponse.headers()["cache-control"]).toBe("private, no-store");
+    expect(adminResponse.headers().etag).toBeUndefined();
+
+    const create = await page.request.post("/api/content", {
+      data: { ...projectPayload(slug), imageUrl: mediaUrl },
+    });
+    expect(create.status()).toBe(201);
+    projectId = (await create.json()).item.id as string;
+
+    const publicResponse = await anonymous.get(mediaUrl);
+    expect(publicResponse.status()).toBe(200);
+    expect(publicResponse.headers()["cache-control"]).toBe("private, max-age=0, must-revalidate");
+    const etag = publicResponse.headers().etag;
+    expect(etag).toBeTruthy();
+    const revalidated = await anonymous.get(mediaUrl, { headers: { "if-none-match": etag! } });
+    expect(revalidated.status()).toBe(304);
+
+    const unpublish = await page.request.post("/api/content", {
+      data: { ...projectPayload(slug), id: projectId, visibility: "DRAFT", imageUrl: mediaUrl },
+    });
+    expect(unpublish.status()).toBe(201);
+    const hiddenAgain = await anonymous.get(mediaUrl);
+    expect(hiddenAgain.status()).toBe(404);
+    expect(hiddenAgain.headers()["cache-control"]).toBe("private, no-store");
+  } finally {
+    if (projectId) await page.request.delete("/api/content", { data: { kind: "project", id: projectId } });
+    await page.request.delete(mediaUrl);
+    await anonymous.dispose();
   }
 });
 
