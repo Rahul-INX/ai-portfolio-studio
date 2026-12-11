@@ -18,7 +18,7 @@ import {
 import { useRouter } from "next/navigation";
 import { readApiResponse } from "@/lib/api-response";
 import { uploadPortfolioMedia } from "@/lib/media-upload";
-import { resolvePortfolioMedia } from "@/lib/media";
+import { resolveOptimizedPortfolioMedia } from "@/lib/media";
 import { useEditMode } from "@/components/edit-mode-provider";
 import type { AchievementSignal } from "@/lib/types";
 
@@ -422,7 +422,7 @@ function AchievementCard({
         >
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
-            src={resolvePortfolioMedia(draft.imageUrl)}
+            src={resolveOptimizedPortfolioMedia(draft.imageUrl)}
             alt={`${draft.title} proof image`}
             draggable={false}
             onError={() => setFailedImageUrl(draft.imageUrl)}

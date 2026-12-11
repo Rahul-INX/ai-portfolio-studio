@@ -9,7 +9,7 @@ import { NavigationFeedback } from "@/components/navigation-feedback";
 import { EditModeProvider } from "@/components/edit-mode-provider";
 import { getAdminSession } from "@/lib/auth";
 import { getSiteProfile } from "@/lib/content";
-import { isRenderableProfileImage } from "@/lib/media";
+import { isRenderableProfileImage, resolveOptimizedPortfolioMedia } from "@/lib/media";
 import type { SiteProfile } from "@/lib/types";
 
 function telHref(phone?: string | null) {
@@ -58,7 +58,8 @@ export async function SiteShell({ children, profile: requestedProfile }: { child
               <span className="relative h-9 w-9 shrink-0 overflow-hidden rounded-full border hairline bg-ink-900 text-xs font-semibold text-ink-50 dark:bg-ink-50 dark:text-ink-900">
                 {profileImage ? (
                   <Image
-                    src={profileImage}
+                    src={resolveOptimizedPortfolioMedia(profileImage)}
+                    unoptimized={profileImage.startsWith("/api/media/")}
                     alt={`${profile.name} portrait`}
                     fill
                     sizes="44px"

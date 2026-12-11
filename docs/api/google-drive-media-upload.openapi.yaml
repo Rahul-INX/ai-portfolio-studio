@@ -1,0 +1,156 @@
+openapi: 3.1.0
+info:
+  title: AI Portfolio Studio Google Drive media upload
+  version: 1.0.0
+  description: Backward-compatible admin upload flow with an optional browser-generated private WebP derivative.
+servers:
+  - url: /
+paths:
+  /api/admin/google-drive/uploads:
+    post:
+      summary: Start a private Google Drive upload
+      description: When optimizedFor is present, the upload is a WebP derivative of that original Drive file and must use the same folder.
+      security:
+        - nextAuthSession: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/StartUploadRequest'
+      responses:
+        '200':
+          description: Resumable Drive upload details or database fallback mode.
+          content:
+            application/json:
+              schema:
+                oneOf:
+                  - $ref: '#/components/schemas/DriveUploadStart'
+                  - $ref: '#/components/schemas/DatabaseUploadStart'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '415':
+          $ref: '#/components/responses/UnsupportedMediaType'
+        '502':
+          $ref: '#/components/responses/DriveFailure'
+  /api/admin/google-drive/uploads/complete:
+    post:
+      summary: Verify and register an uploaded original and optional WebP derivative
+      description: The derivative is linked only after Drive confirms it is an optimized WebP in the same private folder and tagged for this original.
+      security:
+        - nextAuthSession: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CompleteUploadRequest'
+      responses:
+        '200':
+          description: Registered original media URL and byte size.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CompleteUploadResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '502':
+          $ref: '#/components/responses/DriveFailure'
+components:
+  securitySchemes:
+    nextAuthSession:
+      type: apiKey
+      in: cookie
+      name: next-auth.session-token
+      description: NextAuth session cookie; production may use the __Secure- prefix.
+  schemas:
+    MediaFolder:
+      type: string
+      enum: [profile, projects, case-studies, experiments, blogs, dashboards, achievements, resume, cv, supporting]
+    StartUploadRequest:
+      type: object
+      additionalProperties: false
+      required: [fileName, contentType, size, folder]
+      properties:
+        fileName: { type: string, minLength: 1, maxLength: 160 }
+        contentType: { type: string, minLength: 1, maxLength: 120 }
+        size: { type: integer, minimum: 1, maximum: 104857600 }
+        folder: { $ref: '#/components/schemas/MediaFolder' }
+        optimizedFor:
+          type: string
+          minLength: 1
+          maxLength: 200
+          description: Original Drive file ID; only valid for an image/webp upload in the same folder.
+    DriveUploadStart:
+      type: object
+      additionalProperties: false
+      required: [mode, uploadUrl, folder]
+      properties:
+        mode: { const: drive }
+        uploadUrl: { type: string, format: uri }
+        folder: { $ref: '#/components/schemas/MediaFolder' }
+    DatabaseUploadStart:
+      type: object
+      additionalProperties: false
+      required: [mode]
+      properties:
+        mode: { const: database }
+    CompleteUploadRequest:
+      type: object
+      additionalProperties: false
+      required: [externalId, folder, size]
+      properties:
+        externalId: { type: string, minLength: 1, maxLength: 200 }
+        folder: { $ref: '#/components/schemas/MediaFolder' }
+        size: { type: integer, minimum: 1, maximum: 104857600 }
+        optimizedExternalId:
+          type: string
+          minLength: 1
+          maxLength: 200
+          description: Optional uploaded WebP derivative tagged with optimizedFor=externalId.
+    CompleteUploadResponse:
+      type: object
+      additionalProperties: false
+      required: [url, size]
+      properties:
+        url: { type: string, minLength: 1 }
+        size: { type: integer, minimum: 1 }
+    ErrorResponse:
+      type: object
+      required: [error]
+      properties:
+        error: { type: string }
+  responses:
+    BadRequest:
+      description: Invalid upload metadata.
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ErrorResponse' }
+    Unauthorized:
+      description: No authenticated user session.
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ErrorResponse' }
+    Forbidden:
+      description: Authenticated user is not an administrator.
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ErrorResponse' }
+    UnsupportedMediaType:
+      description: File type is not supported.
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ErrorResponse' }
+    DriveFailure:
+      description: Google Drive could not complete the requested operation.
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ErrorResponse' }

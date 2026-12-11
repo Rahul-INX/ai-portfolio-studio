@@ -6,7 +6,7 @@ import rehypeHighlight from "rehype-highlight";
 import rehypeSanitize from "rehype-sanitize";
 import rehypeStringify from "rehype-stringify";
 import { slugifySection } from "@/lib/citations";
-import { resolvePortfolioMedia } from "@/lib/media";
+import { resolveOptimizedPortfolioMedia } from "@/lib/media";
 
 /** Compact Markdown into safe, readable copy for cards and search results. */
 export function markdownToPlainText(source: string) {
@@ -22,7 +22,7 @@ function replaceVolatileImageSources() {
   return (tree: { type?: string; tagName?: string; properties?: { src?: unknown }; children?: unknown[] }) => {
     const visit = (node: typeof tree) => {
       if (node.type === "element" && node.tagName === "img" && typeof node.properties?.src === "string") {
-        node.properties.src = resolvePortfolioMedia(node.properties.src);
+        node.properties.src = resolveOptimizedPortfolioMedia(node.properties.src);
       }
       if (Array.isArray(node.children)) node.children.forEach((child) => visit(child as typeof tree));
     };

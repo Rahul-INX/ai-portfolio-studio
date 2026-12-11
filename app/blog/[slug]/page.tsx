@@ -6,7 +6,7 @@ import { ScrollAnalytics } from "@/components/scroll-analytics";
 import { SiteShell } from "@/components/site-shell";
 import { getBlogs, getExplorerItems } from "@/lib/content";
 import { renderMarkdownToHtml } from "@/lib/markdown";
-import { resolvePortfolioMedia } from "@/lib/media";
+import { resolveOptimizedPortfolioMedia } from "@/lib/media";
 
 export async function generateStaticParams() {
   return (await getBlogs()).map((item) => ({ slug: item.slug }));
@@ -47,7 +47,7 @@ export default async function BlogPage({ params }: { params: Promise<{ slug: str
         {item.imageUrl ? (
           // eslint-disable-next-line @next/next/no-img-element
           <img
-            src={resolvePortfolioMedia(item.imageUrl)}
+            src={resolveOptimizedPortfolioMedia(item.imageUrl)}
             alt={`${item.title} cover`}
             className="mt-8 max-h-[560px] w-full rounded-md border hairline object-cover"
           />

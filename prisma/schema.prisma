@@ -514,8 +514,9 @@ model MediaAsset {
   fileName    String
   contentType String
   size        Int
-  folder      String
-  createdAt   DateTime      @default(now())
+  folder                   String
+  optimizedImageExternalId String?
+  createdAt                DateTime      @default(now())
   trashedAt   DateTime?
   jobFitBrief JobFitInquiry? @relation("JobFitRecruiterBrief")
   jobFitSource JobFitInquiry? @relation("JobFitSourceDocument")
