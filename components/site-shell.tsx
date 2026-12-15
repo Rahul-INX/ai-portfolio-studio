@@ -16,7 +16,7 @@ function telHref(phone?: string | null) {
   return phone ? `tel:${phone.replace(/[^\d+]/g, "")}` : undefined;
 }
 
-export async function SiteShell({ children, profile: requestedProfile }: { children: React.ReactNode; profile?: SiteProfile }) {
+export async function SiteShell({ children, profile: requestedProfile, adminPage = false }: { children: React.ReactNode; profile?: SiteProfile; adminPage?: boolean }) {
   const profile = requestedProfile ?? await getSiteProfile();
   const session = await getAdminSession();
   const profileImage = isRenderableProfileImage(profile.profileImageUrl) ? profile.profileImageUrl : undefined;
@@ -41,7 +41,7 @@ export async function SiteShell({ children, profile: requestedProfile }: { child
   ].filter(Boolean) as Array<{ label: string; href: string; icon: typeof GitHubIcon; colorClass: string }>;
 
   return (
-    <EditModeProvider authenticated={Boolean(session?.user?.id)}>
+    <EditModeProvider authenticated={!adminPage && Boolean(session?.user?.id)}>
       <div className="min-h-screen">
       <NavigationFeedback />
       <a
@@ -215,7 +215,7 @@ export async function SiteShell({ children, profile: requestedProfile }: { child
         </div>
       </header>
       <main id="main">{children}</main>
-      <PortfolioAssistant ownerName={profile.name} />
+      {!adminPage && <PortfolioAssistant ownerName={profile.name} />}
       </div>
     </EditModeProvider>
   );

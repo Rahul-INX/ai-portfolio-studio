@@ -1,4 +1,3 @@
-import { hash } from "bcryptjs";
 import { prisma } from "../lib/prisma";
 import {
   safeBlogs,
@@ -15,21 +14,6 @@ import {
 } from "../lib/safe-content";
 
 async function main() {
-  const email = process.env.ADMIN_EMAIL ?? "admin@example.com";
-  const password = process.env.ADMIN_PASSWORD ?? "change-me";
-
-  await prisma.user.upsert({
-    where: { email },
-    update: {
-      passwordHash: await hash(password, 12)
-    },
-    create: {
-      email,
-      name: "Portfolio Admin",
-      passwordHash: await hash(password, 12)
-    }
-  });
-
   await prisma.siteProfile.upsert({
     where: { id: "main" },
     update: safeSiteProfile,

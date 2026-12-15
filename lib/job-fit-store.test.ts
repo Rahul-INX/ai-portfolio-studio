@@ -1,6 +1,22 @@
 import assert from "node:assert/strict";
+import { randomBytes } from "node:crypto";
 import test from "node:test";
-import { jobFitEncryptedColumns, jobFitInquiryStatus, jobFitResearchCompletionStatus, jobFitSourceEncryptedColumns } from "@/lib/job-fit-store";
+import { jobFitEncryptedColumns, jobFitInquiryStatus, jobFitResearchCompletionStatus, jobFitSourceEncryptedColumns, readAdminJobFitJd } from "@/lib/job-fit-store";
+import { encryptJobFitData } from "@/lib/job-fit-data-crypto";
+
+test("keeps admin inquiry readable when its JD was encrypted with a retired key", () => {
+  const previousKey = process.env.JOB_FIT_DATA_ENCRYPTION_KEY;
+  try {
+    process.env.JOB_FIT_DATA_ENCRYPTION_KEY = randomBytes(32).toString("base64");
+    const encrypted = encryptJobFitData("private JD");
+    process.env.JOB_FIT_DATA_ENCRYPTION_KEY = randomBytes(32).toString("base64");
+    assert.deepEqual(readAdminJobFitJd(encrypted), { jdText: null, jdTextUnavailable: true });
+    assert.deepEqual(readAdminJobFitJd(null), { jdText: null, jdTextUnavailable: false });
+  } finally {
+    if (previousKey === undefined) delete process.env.JOB_FIT_DATA_ENCRYPTION_KEY;
+    else process.env.JOB_FIT_DATA_ENCRYPTION_KEY = previousKey;
+  }
+});
 
 test("marks only successful cited research as a completed Job Fit inquiry", () => {
   assert.equal(jobFitInquiryStatus("complete"), "COMPLETE");

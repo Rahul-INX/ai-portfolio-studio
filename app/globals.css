@@ -85,8 +85,7 @@ a {
   font-family: var(--font-geist-mono), ui-monospace, monospace;
   font-size: 0.7rem;
   font-weight: 600;
-  letter-spacing: 0.16em;
-  text-transform: uppercase;
+  letter-spacing: 0.04em;
   color: var(--accent);
 }
 
@@ -102,14 +101,7 @@ a {
   inset: -35% -15%;
   content: "";
   pointer-events: none;
-  background:
-    radial-gradient(circle at 25% 45%, color-mix(in srgb, var(--accent), transparent 89%), transparent 31%),
-    radial-gradient(circle at 78% 30%, color-mix(in srgb, #4779d4, transparent 93%), transparent 27%);
-  animation: hero-drift 18s ease-in-out infinite alternate;
-}
-
-@keyframes hero-drift {
-  to { transform: translate3d(2%, 2%, 0) scale(1.04); }
+  background: radial-gradient(circle at 25% 45%, color-mix(in srgb, var(--accent), transparent 94%), transparent 36%);
 }
 
 .text-balance {
@@ -509,6 +501,53 @@ a {
   }
 }
 
+@keyframes assistant-launcher-aura {
+  0%, 100% { opacity: 0.48; transform: scale(0.96); }
+  42% { opacity: 0.9; transform: scale(1.045); }
+  73% { opacity: 0.62; transform: scale(1.015); }
+}
+
+@keyframes assistant-dialog-aura {
+  0%, 100% { opacity: 0.62; transform: scale(0.995) rotate(-0.3deg); }
+  52% { opacity: 0.9; transform: scale(1.008) rotate(0.35deg); }
+}
+
+.assistant-launcher-glow::before,
+.assistant-dialog-glow::before {
+  position: absolute;
+  z-index: -1;
+  content: "";
+  pointer-events: none;
+  filter: blur(18px);
+}
+
+.assistant-launcher-glow::before {
+  inset: -8px;
+  border-radius: 999px;
+  background: linear-gradient(112deg, #4e6fa9 3%, #7f9572 46%, #d5a94e 72%, #4e6fa9 100%);
+  animation: assistant-launcher-aura 4.8s ease-in-out infinite;
+}
+
+.assistant-launcher-glow {
+  isolation: isolate;
+}
+
+.assistant-dialog-glow {
+  position: relative;
+  isolation: isolate;
+}
+
+.assistant-dialog-glow::before {
+  inset: -5px;
+  border-radius: 0.7rem;
+  background:
+    radial-gradient(ellipse at 9% 15%, color-mix(in srgb, #4e6fa9, transparent 25%), transparent 45%),
+    radial-gradient(ellipse at 90% 75%, color-mix(in srgb, #7f9572, transparent 28%), transparent 48%),
+    radial-gradient(ellipse at 72% 4%, color-mix(in srgb, #d5a94e, transparent 45%), transparent 42%);
+  filter: blur(10px);
+  animation: assistant-dialog-aura 9s ease-in-out infinite;
+}
+
 .job-fit-generation {
   isolation: isolate;
   background:
@@ -622,7 +661,9 @@ a {
 @media (prefers-reduced-motion: reduce) {
   .job-fit-generation-scan,
   .job-fit-generation-progress,
-  .navigation-progress {
+  .navigation-progress,
+  .assistant-launcher-glow::before,
+  .assistant-dialog-glow::before {
     animation: none;
   }
   *,

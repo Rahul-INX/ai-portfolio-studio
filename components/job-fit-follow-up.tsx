@@ -1,7 +1,8 @@
 "use client";
 
-import { Download, FileDown, MessageCircle, Send, Share2 } from "lucide-react";
+import { Check, Copy, Download, FileDown, MessageCircle, Send, Share2 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
+import { MarkdownText } from "@/components/markdown-text";
 
 type Inquiry = {
   id: string;
@@ -25,6 +26,7 @@ export function JobFitFollowUp({
   const [message, setMessage] = useState("");
   const [loading, setLoading] = useState(false);
   const [shareUrl, setShareUrl] = useState("");
+  const [copyState, setCopyState] = useState<"idle" | "copied">("idle");
   const [actionError, setActionError] = useState("");
   const readerRef = useRef<ReadableStreamDefaultReader<Uint8Array> | null>(
     null,
@@ -123,12 +125,25 @@ export function JobFitFollowUp({
       if (!response.ok || !value.url)
         throw new Error(value.error ?? "Could not create a share link.");
       setShareUrl(new URL(value.url, window.location.origin).toString());
+      setCopyState("idle");
     } catch (error) {
       setActionError(
         error instanceof Error
           ? error.message
           : "Could not create a share link.",
       );
+    }
+  }
+
+  async function copyShareUrl() {
+    if (!shareUrl) return;
+    setActionError("");
+    try {
+      await navigator.clipboard.writeText(shareUrl);
+      setCopyState("copied");
+    } catch {
+      setCopyState("idle");
+      setActionError("Copy was blocked. Select and copy the visible recruiter link.");
     }
   }
 
@@ -205,12 +220,22 @@ export function JobFitFollowUp({
         </div>
       </div>
       {shareUrl ? (
-        <p className="mt-4 break-all rounded-md border border-emerald-500/30 bg-emerald-500/10 p-3 text-xs text-emerald-800 dark:text-emerald-200">
-          Recruiter link:{" "}
-          <a className="underline" href={shareUrl}>
-            {shareUrl}
-          </a>
-        </p>
+        <div className="mt-4 flex flex-wrap items-center gap-3 rounded-md border border-[var(--accent)]/30 bg-[color-mix(in_srgb,var(--accent),transparent_94%)] p-3">
+          <p className="min-w-0 flex-1 break-all text-xs text-[var(--foreground)]">
+            Recruiter link: <a className="underline underline-offset-2" href={shareUrl}>{shareUrl}</a>
+          </p>
+          <button
+            type="button"
+            onClick={() => void copyShareUrl()}
+            className="inline-flex h-10 shrink-0 items-center gap-2 rounded-md border hairline bg-[var(--panel-strong)] px-3 text-sm font-semibold transition hover:border-[var(--accent)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)]"
+          >
+            {copyState === "copied" ? <Check aria-hidden className="h-4 w-4" /> : <Copy aria-hidden className="h-4 w-4" />}
+            {copyState === "copied" ? "Copied" : "Copy link"}
+          </button>
+          <span role="status" aria-live="polite" className="sr-only">
+            {copyState === "copied" ? "Recruiter link copied to clipboard." : ""}
+          </span>
+        </div>
       ) : null}
       {actionError ? (
         <p
@@ -232,16 +257,15 @@ export function JobFitFollowUp({
       <div className="mt-5 space-y-3 rounded-lg border hairline bg-[var(--panel-strong)] p-4">
         {messages.length ? (
           messages.map((item, index) => (
-            <p
+            <article
               key={`${item.role}-${index}`}
-              className={
-                item.role === "assistant"
-                  ? "text-sm leading-6 text-[var(--muted)]"
-                  : "text-sm font-medium"
-              }
+              className={`rounded-md p-3 ${item.role === "assistant" ? "bg-[var(--surface-support)]" : "border hairline"}`}
             >
-              {item.content || "Thinking…"}
-            </p>
+              <p className="text-xs font-semibold text-[var(--accent)]">{item.role === "assistant" ? "Portfolio assistant" : "You"}</p>
+              {item.role === "assistant"
+                ? <MarkdownText text={item.content || "Thinking…"} className="mt-1 text-sm text-[var(--muted)]" />
+                : <p className="mt-1 whitespace-pre-wrap text-sm leading-6">{item.content}</p>}
+            </article>
           ))
         ) : (
           <p className="text-sm text-[var(--muted)]">

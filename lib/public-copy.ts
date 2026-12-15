@@ -4,5 +4,5 @@ export const publicProfileSummary =
 const ownerOnlyLanguage = /\b(admin|cms|editable|edit mode)\b/i;
 
 export function publicProfileCopy(value: string, fallback: string) {
-  return ownerOnlyLanguage.test(value) ? fallback : value;
+  return ownerOnlyLanguage.test(value) ? fallback : value.replace(/\s*✨/gu, "").trim();
 }

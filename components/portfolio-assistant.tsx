@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { Bot, RotateCcw, Send, X } from "lucide-react";
 import { useState, useEffect, useRef } from "react";
+import { MarkdownText } from "@/components/markdown-text";
 
 const basePrompts = [
   "What are the strongest projects in this portfolio?",
@@ -17,6 +18,7 @@ type ChatMessage = {
 };
 
 const chatStorageKey = "portfolio-assistant-messages";
+const trackingSessionKey = "portfolio-assistant-session";
 const STREAM_RENDER_DELAY_MS = 14;
 const STREAM_RENDER_CHARS = 3;
 const messageIdPattern = /^(?:user|assistant)-(\d+)$/;
@@ -33,80 +35,6 @@ async function revealText(
     onPiece(text.slice(index, index + STREAM_RENDER_CHARS));
     await wait(STREAM_RENDER_DELAY_MS);
   }
-}
-
-function parseInlineMarkdown(text: string): React.ReactNode[] {
-  // Regex to match bold, inline code, and links
-  const regex = /(\*\*.*?\*\*|`.*?`|\[.*?\]\(.*?\))/g;
-  const parts = text.split(regex);
-  return parts.map((part, index) => {
-    if (part.startsWith("**") && part.endsWith("**")) {
-      return (
-        <strong key={index} className="font-semibold text-[var(--foreground)]">
-          {part.slice(2, -2)}
-        </strong>
-      );
-    }
-    if (part.startsWith("`") && part.endsWith("`")) {
-      return (
-        <code
-          key={index}
-          className="rounded bg-black/5 dark:bg-white/10 px-1 py-0.5 font-mono text-[11px]"
-        >
-          {part.slice(1, -1)}
-        </code>
-      );
-    }
-    const linkMatch = part.match(/^\[(.*?)\]\((.*?)\)$/);
-    if (linkMatch) {
-      const href = linkMatch[2];
-      const external = /^https?:\/\//.test(href);
-      return (
-        <a
-          key={index}
-          href={href}
-          target={external ? "_blank" : undefined}
-          rel={external ? "noopener noreferrer" : undefined}
-          className="text-cobalt-600 dark:text-cobalt-400 underline hover:opacity-85 decoration-1"
-        >
-          {linkMatch[1]}
-        </a>
-      );
-    }
-    return part;
-  });
-}
-
-function MarkdownText({ text }: { text: string }) {
-  if (!text) return null;
-  const lines = text.split("\n");
-  return (
-    <div className="space-y-1.5">
-      {lines.map((line, lineIndex) => {
-        const trimmed = line.trim();
-        if (trimmed.startsWith("- ") || trimmed.startsWith("* ")) {
-          const content = trimmed.slice(2);
-          return (
-            <ul key={lineIndex} className="list-disc pl-4 space-y-0.5">
-              <li>{parseInlineMarkdown(content)}</li>
-            </ul>
-          );
-        }
-        if (/^\d+\.\s/.test(trimmed)) {
-          const content = trimmed.replace(/^\d+\.\s/, "");
-          return (
-            <ol key={lineIndex} className="list-decimal pl-4 space-y-0.5">
-              <li>{parseInlineMarkdown(content)}</li>
-            </ol>
-          );
-        }
-        if (!trimmed) {
-          return <div key={lineIndex} className="h-0.5" />;
-        }
-        return <p key={lineIndex}>{parseInlineMarkdown(line)}</p>;
-      })}
-    </div>
-  );
 }
 
 function getHighestMessageId(messages: ChatMessage[]) {
@@ -144,6 +72,14 @@ export function PortfolioAssistant({ ownerName }: { ownerName: string }) {
   const messageListRef = useRef<HTMLDivElement>(null);
   const messagesRef = useRef(messages);
   const messageIdRef = useRef(getHighestMessageId(messages));
+
+  function trackingSessionId() {
+    const existing = window.sessionStorage.getItem(trackingSessionKey);
+    if (existing) return existing;
+    const id = window.crypto.randomUUID();
+    window.sessionStorage.setItem(trackingSessionKey, id);
+    return id;
+  }
 
   useEffect(() => {
     messagesRef.current = messages;
@@ -231,7 +167,8 @@ export function PortfolioAssistant({ ownerName }: { ownerName: string }) {
         body: JSON.stringify({
           message: trimmedMessage,
           history: historyList,
-          path: window.location.pathname
+          path: window.location.pathname,
+          sessionId: trackingSessionId()
         })
       });
 
@@ -282,7 +219,8 @@ export function PortfolioAssistant({ ownerName }: { ownerName: string }) {
       className="fixed inset-x-4 bottom-4 z-50 flex flex-col items-end gap-3 sm:inset-x-auto sm:bottom-5 sm:right-5"
     >
       {open ? (
-        <section ref={dialogRef} role="dialog" aria-modal="true" aria-labelledby="portfolio-assistant-title" className="surface flex max-h-[calc(100dvh-7rem)] w-full flex-col overflow-hidden rounded-lg p-4 shadow-2xl sm:w-[min(34rem,calc(100vw-2.5rem))]">
+        <div className="assistant-dialog-glow w-full sm:w-[min(34rem,calc(100vw-2.5rem))]">
+        <section ref={dialogRef} role="dialog" aria-modal="true" aria-labelledby="portfolio-assistant-title" className="surface relative z-[1] flex max-h-[calc(100dvh-7rem)] w-full flex-col overflow-hidden rounded-lg p-4 shadow-2xl">
           {/* Header */}
           <div className="flex items-center justify-between gap-3">
             <div className="min-w-0">
@@ -297,6 +235,7 @@ export function PortfolioAssistant({ ownerName }: { ownerName: string }) {
                 onClick={() => {
                   setMessages([welcomeMessage]);
                   window.sessionStorage.removeItem(chatStorageKey);
+                  window.sessionStorage.removeItem(trackingSessionKey);
                   setMessage("");
                 }}
                 disabled={loading || messages.length <= 1}
@@ -415,13 +354,14 @@ export function PortfolioAssistant({ ownerName }: { ownerName: string }) {
             </button>
           </form>
         </section>
+        </div>
       ) : null}
       <button
         ref={triggerRef}
         type="button"
         onClick={() => setOpen((value) => !value)}
         aria-label="Open portfolio assistant"
-        className="inline-flex h-12 items-center gap-2 rounded-full border border-white/30 bg-ink-900 px-4 text-sm font-semibold text-white shadow-2xl transition hover:-translate-y-0.5 hover:bg-cobalt-600 dark:bg-ink-50 dark:text-ink-950"
+        className="assistant-launcher-glow relative z-0 inline-flex h-12 items-center gap-2 rounded-full border border-white/30 bg-ink-900 px-4 text-sm font-semibold text-white shadow-2xl transition hover:-translate-y-0.5 hover:bg-cobalt-600 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[var(--accent)] dark:bg-ink-50 dark:text-ink-950"
       >
         <Bot aria-hidden className="h-5 w-5" />
         <span className="hidden sm:inline">Ask my portfolio</span>

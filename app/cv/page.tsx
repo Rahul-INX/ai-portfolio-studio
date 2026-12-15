@@ -37,7 +37,7 @@ export default async function CvPage() {
           level="h1"
           eyebrow={profile.cvHeadingEyebrow}
           title={profile.name}
-          description={profile.heroSummary}
+          description={publicProfileCopy(profile.heroSummary, publicProfileSummary)}
           profile={profile}
           editable={{
             eyebrow: "cvHeadingEyebrow",

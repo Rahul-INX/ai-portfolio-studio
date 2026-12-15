@@ -48,7 +48,7 @@ export default async function ProjectDetailPage({ params }: { params: Promise<{ 
       <ScrollAnalytics contentType="PROJECT" slug={project.slug} />
       <article className="mx-auto grid max-w-7xl gap-8 px-4 py-12 sm:px-6 lg:grid-cols-[250px_1fr] lg:px-8">
         <aside className="hidden lg:block">
-          <nav className="sticky top-24 space-y-2 text-sm text-[var(--muted)]" aria-label="Project sections">
+          <nav className="sticky top-40 space-y-2 text-sm text-[var(--muted)] xl:top-32" aria-label="Project sections">
             {["Overview", "Impact", "Metrics", "Architecture", "Related"].map((item) => (
               <a key={item} href={`#${item.toLowerCase()}`} className="block rounded-md px-3 py-2 hover:bg-[var(--panel)]">
                 {item}

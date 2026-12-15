@@ -8,7 +8,7 @@ Reusable personal portfolio and evidence hub with JD-derived recruiter matching 
 - Tailwind CSS design tokens with light/dark mode
 - Framer Motion for restrained entrance transitions
 - Prisma + PostgreSQL for dynamic content models
-- NextAuth credentials provider for the admin CMS
+- Google OAuth for the admin CMS
 - Vercel-ready deployment shape
 - Private Google Drive media storage with stable app-served URLs
 
@@ -21,7 +21,7 @@ npm.cmd run prisma:generate
 npm.cmd run dev
 ```
 
-For database-backed publishing, set `DATABASE_URL`, `NEXTAUTH_SECRET`, `NEXTAUTH_URL`, `ADMIN_EMAIL`, and `ADMIN_PASSWORD`, then run:
+For database-backed publishing, set `DATABASE_URL`, `NEXTAUTH_SECRET`, `NEXTAUTH_URL`, `ADMIN_EMAIL`, and Google OAuth credentials (`GOOGLE_AUTH_CLIENT_ID` and `GOOGLE_AUTH_CLIENT_SECRET`, or the Drive OAuth equivalents), then run:
 
 ```powershell
 npm.cmd run prisma:push
@@ -87,7 +87,7 @@ Public pages read from Prisma when `DATABASE_URL` is configured and fall back to
 ## Rebrand A Fork
 
 1. Configure a new PostgreSQL database and unique `NEXTAUTH_SECRET`.
-2. Set `ADMIN_EMAIL` and a strong `ADMIN_PASSWORD`; never deploy the seed defaults.
+2. Set `ADMIN_EMAIL` to the Google account allowed to manage the CMS and configure Google OAuth credentials.
 3. Run `npm.cmd run prisma:push` and `npm.cmd run prisma:seed`.
 4. Sign in from the header account icon or `/admin/login`.
 5. Update **Site Profile** first. This drives the visible owner name, role, contact details, metadata, manifest, assistant identity, Job-Fit wording, CV heading, and AI-readable feeds.

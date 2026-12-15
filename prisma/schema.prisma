@@ -401,6 +401,7 @@ model JobFitInquiry {
   jdAuthTag          String?
   fileName           String?
   sourceContentType  String?
+  fileSizeBand       String?
   sourceEncryptedValue String?
   sourceIv           String?
   sourceAuthTag      String?
@@ -423,7 +424,41 @@ model JobFitInquiry {
   @@index([sessionHash, createdAt])
   @@index([status, createdAt])
   @@index([expiresAt])
+  @@index([expiresAt, createdAt, id])
   @@index([publicApprovedAt, createdAt])
+}
+
+model PortfolioAssistantConversation {
+  id           String                         @id @default(cuid())
+  sessionHash  String                         @unique
+  pagePath     String?
+  status       String                         @default("ACTIVE")
+  expiresAt    DateTime
+  createdAt    DateTime                       @default(now())
+  updatedAt    DateTime                       @updatedAt
+  lastActivity DateTime                       @default(now())
+  turnCount    Int                            @default(0)
+  turns        PortfolioAssistantTurn[]
+
+  @@index([expiresAt, createdAt])
+  @@index([sessionHash, createdAt])
+  @@index([createdAt, id])
+}
+
+model PortfolioAssistantTurn {
+  id             String                         @id @default(cuid())
+  conversationId String
+  sequence       Int
+  role           String
+  content        String
+  citations      Json?
+  provider       String?
+  status         String                         @default("COMPLETE")
+  createdAt      DateTime                       @default(now())
+  conversation   PortfolioAssistantConversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+
+  @@unique([conversationId, sequence])
+  @@index([conversationId, createdAt])
 }
 
 model JobFitShareLink {

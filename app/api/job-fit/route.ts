@@ -3,7 +3,7 @@ import { deterministicJobFit } from "@/lib/job-fit";
 import { getJobFitSettings } from "@/lib/job-fit-settings";
 import { buildJobFitIntelligenceResult, withFinalJobFitAudit } from "@/lib/job-fit-intelligence";
 import { runJobFitResearch } from "@/lib/job-fit-research-workflow";
-import { persistJobFitInquiry } from "@/lib/job-fit-store";
+import { persistFailedJobFitInquiry, persistJobFitInquiry, persistRejectedJobFitUpload } from "@/lib/job-fit-store";
 import { runResumeMatchAgent, shouldUseDeterministicFallback } from "@/lib/resume-match-agent";
 import { evidenceBlock, gatherAllPortfolioEvidence } from "@/lib/site-context";
 import { getSiteProfile } from "@/lib/content";
@@ -71,6 +71,27 @@ function responseError(message: string, status = 400) {
   return NextResponse.json({ error: message }, { status });
 }
 
+async function retainAcceptedFileFailure(request: Request, file: FormDataEntryValue | null, jdText: string, reason: string, failureStage: "document-parse" | "input-validation") {
+  if (!(file instanceof File) || file.size === 0 || file.size > maxFileBytes || !allowedFileTypes.has(extensionOf(file.name))) return null;
+  const sessionId = jobFitSessionFrom(request) || crypto.randomUUID();
+  const attachment = { fileName: file.name, contentType: allowedFileTypes.get(extensionOf(file.name))!, data: Buffer.from(await file.arrayBuffer()) };
+  const inquiry = await persistFailedJobFitInquiry({ sessionId, jdText, fileName: file.name, attachment, failureStage, reason });
+  const response = responseError(reason === "document-parse" ? "The supported job description file could not be read." : reason === "insufficient-text" ? "The file did not contain enough readable job description text." : "The extracted job description exceeds the supported text length.");
+  response.cookies.set("job_fit_session", sessionId, { httpOnly: true, sameSite: "lax", secure: process.env.NODE_ENV === "production", path: "/", maxAge: 365 * 24 * 60 * 60 });
+  response.headers.set("X-Interaction-Persisted", String(inquiry.persisted));
+  return response;
+}
+
+async function recordRejectedFile(request: Request, file: FormDataEntryValue | null, reason: string) {
+  if (!(file instanceof File)) return null;
+  const sessionId = jobFitSessionFrom(request) || crypto.randomUUID();
+  const persisted = await persistRejectedJobFitUpload({ sessionId, fileName: file.name, contentType: file.type, size: file.size, reason });
+  const response = responseError(reason === "file-too-large" ? "JD file is too large. Attach a file up to 4 MB." : "Attach a .txt, .pdf, or .docx job description file.");
+  response.cookies.set("job_fit_session", sessionId, { httpOnly: true, sameSite: "lax", secure: process.env.NODE_ENV === "production", path: "/", maxAge: 365 * 24 * 60 * 60 });
+  response.headers.set("X-Interaction-Persisted", String(persisted));
+  return response;
+}
+
 export async function POST(request: Request) {
   let formData: FormData;
   try {
@@ -89,14 +110,28 @@ export async function POST(request: Request) {
       const parsed = await textFromFile(file); fileText = parsed.text; attachment = parsed.attachment;
     }
   } catch (error) {
+    if (file instanceof File) {
+      const rejected = await recordRejectedFile(request, file, allowedFileTypes.has(extensionOf(file.name)) ? "file-too-large" : "unsupported-file-type");
+      if (rejected) return rejected;
+    }
+    const retained = await retainAcceptedFileFailure(request, file, rawText, "document-parse", "document-parse");
+    if (retained) return retained;
     return responseError(error instanceof Error ? error.message : "Could not read the attached JD file.");
   }
 
   const jdText = normalizeText([rawText, fileText].filter(Boolean).join("\n\n"));
   if (jdText.length < 80) {
+    if (file instanceof File && file.size === 0) {
+      const rejected = await recordRejectedFile(request, file, "empty-file");
+      if (rejected) return rejected;
+    }
+    const retained = await retainAcceptedFileFailure(request, file, jdText, "insufficient-text", "input-validation");
+    if (retained) return retained;
     return responseError("Add a fuller job description with responsibilities, skills, or requirements.");
   }
   if (jdText.length > maxJdChars) {
+    const retained = await retainAcceptedFileFailure(request, file, jdText, "text-too-long", "input-validation");
+    if (retained) return retained;
     return responseError(`Keep the job description under ${maxJdChars.toLocaleString()} characters.`);
   }
 
@@ -146,5 +181,10 @@ export async function POST(request: Request) {
       ? `The Resume Match Specialist exceeded the ${settings.fallbackTimeoutSeconds}-second timeout.`
       : `The Resume Match Specialist could not return a grounded result (${agentRun.reason}).`;
 
-  return responseError(`${message} No rules-based score was substituted.`, 503);
+  const sessionId = jobFitSessionFrom(request) || crypto.randomUUID();
+  const inquiry = await persistFailedJobFitInquiry({ sessionId, jdText, fileName: file instanceof File ? file.name : undefined, attachment, metadata: intelligence.metadata, reason: agentRun.reason });
+  const response = responseError(`${message} No rules-based score was substituted.`, 503);
+  response.cookies.set("job_fit_session", sessionId, { httpOnly: true, sameSite: "lax", secure: process.env.NODE_ENV === "production", path: "/", maxAge: 365 * 24 * 60 * 60 });
+  response.headers.set("X-Interaction-Persisted", String(inquiry.persisted));
+  return response;
 }

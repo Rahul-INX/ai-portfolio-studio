@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { Award, Database, FileDown, FileText, FlaskConical, LayoutDashboard, PenTool, Workflow } from "lucide-react";
+import { Activity, Award, Database, FileDown, FileText, FlaskConical, LayoutDashboard, PenTool, Workflow } from "lucide-react";
 import { AdminLogoutButton } from "@/components/admin-logout-button";
 import { AiProviderSettings } from "@/components/ai-provider-settings";
 import { ContentHealthPanel } from "@/components/content-health-panel";
@@ -61,6 +61,7 @@ export default async function AdminPage() {
           </div>
           <div className="flex flex-wrap gap-3">
             <AdminLogoutButton />
+            <Link href="/admin/interactions" className="inline-flex h-11 items-center gap-2 rounded-md border hairline px-4 text-sm font-medium hover:border-[var(--accent)]"><Activity aria-hidden className="h-4 w-4" />Review interactions</Link>
             <Link href="/admin/new-project" className="inline-flex h-11 items-center rounded-md bg-ink-900 px-5 text-sm font-medium text-white dark:bg-ink-50 dark:text-ink-950">
               Open studio
             </Link>

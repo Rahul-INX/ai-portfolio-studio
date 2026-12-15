@@ -307,14 +307,14 @@ function ResultPanel({
                     {String(index + 1).padStart(2, "0")}
                   </span>
                   <div className="min-w-0">
-                    <p className="text-sm leading-6">{item.matchReason}</p>
                     <Link
                       href={item.url}
-                      className="mt-2 inline-flex max-w-full items-center gap-1 text-xs font-semibold text-cobalt-600 hover:underline dark:text-cobalt-300"
+                      className="inline-flex max-w-full items-center gap-1 text-sm font-semibold text-[var(--accent)] underline decoration-[var(--accent)] underline-offset-4 hover:decoration-2 focus-visible:rounded-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[var(--accent)]"
                     >
-                      <span className="truncate">{item.title}</span>
+                      <span className="break-words">{item.title}</span>
                       <ArrowUpRight aria-hidden className="h-3 w-3 shrink-0" />
                     </Link>
+                    <p className="mt-3 text-sm leading-6 text-[var(--muted)]">{item.matchReason}</p>
                   </div>
                 </div>
               </article>
@@ -349,24 +349,25 @@ function ResultPanel({
           </div>
           {researchInsights.length ? (
             <div
-              className={`mt-5 grid gap-3 ${researchInsights.length === 3 ? "lg:grid-cols-3" : "lg:grid-cols-2"}`}
+              className="mt-5 grid gap-4 lg:grid-cols-2"
             >
               {researchInsights.map((insight) => (
                 <article
                   key={insight.heading}
-                  className="rounded-lg border hairline bg-[var(--panel-strong)] p-4"
+                  className="rounded-lg border hairline bg-[var(--panel-strong)] p-5 sm:p-6"
                 >
-                  <h4 className="text-sm font-semibold">{insight.heading}</h4>
-                  <p className="mt-2 text-sm leading-6 text-[var(--muted)]">
+                  <p className="eyebrow">Market signal</p>
+                  <h4 className="mt-2 text-lg font-semibold leading-snug">{insight.heading}</h4>
+                  <p className="mt-4 text-sm leading-6 text-[var(--muted)]">
                     {insight.analysis}
                   </p>
-                  <p className="mt-3 border-l-2 border-emerald-500 pl-3 text-xs leading-5">
-                    <span className="font-semibold">
-                      Recruiter implication:
-                    </span>{" "}
-                    {insight.implication}
-                  </p>
-                  <div className="mt-3 flex flex-wrap gap-1.5">
+                  <div className="mt-4 rounded-md border-l-2 border-[var(--accent)] bg-[color-mix(in_srgb,var(--accent),transparent_92%)] px-4 py-3">
+                    <p className="text-[0.68rem] font-semibold uppercase tracking-[0.1em] text-[var(--accent)]">Recruiter takeaway</p>
+                    <p className="mt-1.5 text-sm leading-6">{insight.implication}</p>
+                  </div>
+                  <div className="mt-4 border-t hairline pt-3">
+                    <p className="eyebrow">Sources</p>
+                    <div className="mt-2 flex flex-wrap gap-x-4 gap-y-2">
                     {insight.citations.map((url) => {
                       const citation = researchCitationByUrl.get(url);
                       return citation ? (
@@ -376,9 +377,9 @@ function ResultPanel({
                           target="_blank"
                           rel="noreferrer"
                           title={citation.title}
-                          className="inline-flex max-w-48 items-center gap-1 rounded-full border hairline px-2 py-1 text-[0.65rem] leading-none text-cobalt-600 hover:border-cobalt-500 dark:text-cobalt-300"
+                          className="inline-flex max-w-full items-center gap-1 text-xs font-medium text-[var(--accent)] underline decoration-[var(--accent)] underline-offset-4 hover:decoration-2 focus-visible:rounded-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[var(--accent)]"
                         >
-                          <span className="truncate">{citation.title}</span>
+                          <span className="break-words">{citation.title}</span>
                           <ArrowUpRight
                             aria-hidden
                             className="h-2.5 w-2.5 shrink-0"
@@ -386,6 +387,7 @@ function ResultPanel({
                         </a>
                       ) : null;
                     })}
+                    </div>
                   </div>
                 </article>
               ))}
@@ -663,11 +665,7 @@ export function JobFitClient({
                   {file ? ` / ${file.name}` : ""}
                 </p>
               </>
-            ) : (
-              <p className="mt-2 text-sm leading-6 text-[var(--muted)]">
-                {profile.jobFitDescription}
-              </p>
-            )}
+            ) : null}
           </div>
 
           {result ? (
@@ -710,7 +708,7 @@ export function JobFitClient({
               <textarea
                 value={jdText}
                 onChange={(event) => setJdText(event.target.value)}
-                placeholder={profile.jobFitDescription}
+                placeholder="Paste the job description here"
                 className="mt-2 min-h-72 w-full resize-y rounded-md border hairline bg-[var(--panel-strong)] p-3 text-sm leading-6 outline-none transition placeholder:text-[color-mix(in_srgb,var(--foreground),transparent_58%)] focus:border-cobalt-500"
               />
             </label>
@@ -733,6 +731,7 @@ export function JobFitClient({
               </span>
               <input
                 type="file"
+                accept=".txt,.pdf,.docx"
                 onChange={(event) => setFile(event.target.files?.[0] ?? null)}
                 className="mt-3 block w-full min-w-0 max-w-full text-xs file:mr-3 file:rounded-md file:border-0 file:bg-ink-900 file:px-3 file:py-2 file:text-xs file:font-medium file:text-white dark:file:bg-ink-50 dark:file:text-ink-950"
               />

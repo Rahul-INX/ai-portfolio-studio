@@ -3,6 +3,7 @@ import { z } from "zod";
 import { evidenceBlock, gatherPortfolioContext, sourcesBlock, type ContextGatheringResult } from "@/lib/site-context";
 import { getSiteProfile } from "@/lib/content";
 import { runTextWithFallback } from "@/lib/ai-providers";
+import { markPortfolioAssistantTurnInterrupted, savePortfolioAssistantTurn } from "@/lib/portfolio-assistant-store";
 
 const messageSchema = z.object({
   role: z.enum(["user", "assistant"]),
@@ -12,7 +13,8 @@ const messageSchema = z.object({
 const requestSchema = z.object({
   message: z.string().min(1).max(1000),
   history: z.array(messageSchema).optional(),
-  path: z.string().max(240).optional()
+  path: z.string().max(240).optional(),
+  sessionId: z.string().uuid()
 });
 
 const streamHeaders = {
@@ -49,17 +51,22 @@ function fallbackAnswer(_message: string, context: ContextGatheringResult, owner
   ].join("\n");
 }
 
-function streamText(text: string) {
+function streamText(text: string, onCancel: () => Promise<void>) {
   const encoder = new TextEncoder();
   const words = text.split(/(\s+)/);
   return new ReadableStream({
     async start(controller) {
-      for (const word of words) {
-        controller.enqueue(encoder.encode(word));
-        await new Promise((resolve) => setTimeout(resolve, 12));
+      try {
+        for (const word of words) {
+          controller.enqueue(encoder.encode(word));
+          await new Promise((resolve) => setTimeout(resolve, 12));
+        }
+        controller.close();
+      } catch {
+        await onCancel();
       }
-      controller.close();
-    }
+    },
+    cancel: onCancel
   });
 }
 
@@ -77,8 +84,14 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Ask a focused portfolio question." }, { status: 400 });
   }
 
-  const context = await gatherPortfolioContext(parsed.data.message, parsed.data.path);
-  const profile = await getSiteProfile();
+  let context: ContextGatheringResult;
+  let profile: Awaited<ReturnType<typeof getSiteProfile>>;
+  try {
+    [context, profile] = await Promise.all([gatherPortfolioContext(parsed.data.message, parsed.data.path), getSiteProfile()]);
+  } catch {
+    await savePortfolioAssistantTurn({ sessionId: parsed.data.sessionId, pagePath: parsed.data.path || "/", question: parsed.data.message, answer: "", provider: "unavailable", status: "FAILED" });
+    return NextResponse.json({ error: "The portfolio assistant is temporarily unavailable." }, { status: 503 });
+  }
   const contextBlock = evidenceBlock(context.evidence);
 
   const systemContent = `You are ${profile.name}'s portfolio assistant. Answer only from gathered portfolio evidence. The visible chat is the main agent; background site context gathering has already happened, so do not mention sub-agents or internal retrieval mechanics.
@@ -131,12 +144,15 @@ Question: ${parsed.data.message}`
       enforceQuota: true,
     });
     const answer = normalizeProviderAnswer(result.text, context);
-    return new Response(streamText(answer), {
-      headers: { ...streamHeaders, "X-Assistant-Mode": result.provider.toLowerCase() }
+    const capture = await savePortfolioAssistantTurn({ sessionId: parsed.data.sessionId, pagePath: context.decision.currentPath, question: parsed.data.message, answer, provider: result.provider.toLowerCase() });
+    return new Response(streamText(answer, async () => { if (capture.assistantTurnId) await markPortfolioAssistantTurnInterrupted(capture.assistantTurnId); }), {
+      headers: { ...streamHeaders, "X-Assistant-Mode": result.provider.toLowerCase(), "X-Interaction-Persisted": String(capture.persisted) }
     });
   } catch {
-    return new Response(streamText(fallbackAnswer(parsed.data.message, context, profile.name)), {
-      headers: { ...streamHeaders, "X-Assistant-Mode": "local-fallback" }
+    const answer = fallbackAnswer(parsed.data.message, context, profile.name);
+    const capture = await savePortfolioAssistantTurn({ sessionId: parsed.data.sessionId, pagePath: context.decision.currentPath, question: parsed.data.message, answer, provider: "local-fallback" });
+    return new Response(streamText(answer, async () => { if (capture.assistantTurnId) await markPortfolioAssistantTurnInterrupted(capture.assistantTurnId); }), {
+      headers: { ...streamHeaders, "X-Assistant-Mode": "local-fallback", "X-Interaction-Persisted": String(capture.persisted) }
     });
   }
 }
