@@ -13,7 +13,7 @@ The app keeps existing media URLs and does not rewrite published content. The Go
 
 The migration ran in the production app because the Vercel production database and Drive token are not available in local development. It copied 10 media assets and verified each original and all available optimized derivatives using SHA-256 readback; the migration returned `remaining: 0`, `missingOptimized: 0`, and no failures.
 
-The schema cleanup is applied only after the copy response reports `remaining: 0`, `missingOptimized: 0`, and `verified` equal to `total`. Existing Drive originals are not deleted as part of this migration. Existing media URLs were retained, and Journey now displays newest events first.
+The schema cleanup completed after the copy response reported `remaining: 0`, `missingOptimized: 0`, and `verified` equal to `total`. Production reported 10 assets and zero missing bytes during finalization. Existing Drive originals are not deleted as part of this migration. Existing media URLs were retained, and Journey now displays newest events first.
 
 ## Rollback
 
