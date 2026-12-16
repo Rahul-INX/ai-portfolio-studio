@@ -22,6 +22,8 @@ const deleteRequestSchema = z.object({
   });
 });
 
+const scoreBoundSchema = z.string().regex(/^(?:100|[1-9]?\d)$/).transform(Number).optional();
+
 type SelectedInteraction = z.infer<typeof deleteRequestSchema>["items"][number];
 
 export async function GET(request: Request) {
@@ -31,8 +33,12 @@ export async function GET(request: Request) {
   const params = new URL(request.url).searchParams;
   const fileType = params.get("fileType") ?? undefined;
   if (fileType && !["application/pdf", "text/plain", "application/vnd.openxmlformats-officedocument.wordprocessingml.document"].includes(fileType)) return NextResponse.json({ error: "Unsupported file type filter." }, { status: 400 });
+  const scoreMin = scoreBoundSchema.safeParse(params.get("scoreMin") ?? undefined);
+  const scoreMax = scoreBoundSchema.safeParse(params.get("scoreMax") ?? undefined);
+  if (!scoreMin.success || !scoreMax.success) return NextResponse.json({ error: "Score bounds must be whole numbers from 0 to 100." }, { status: 400 });
+  if (scoreMin.data !== undefined && scoreMax.data !== undefined && scoreMin.data > scoreMax.data) return NextResponse.json({ error: "Minimum score cannot exceed maximum score." }, { status: 400 });
   try {
-    const result = await listAdminInteractions({ type: params.get("type") ?? undefined, status: params.get("status") ?? undefined, q: params.get("q") ?? undefined, from: params.get("from") ?? undefined, to: params.get("to") ?? undefined, fileType: params.get("fileType") ?? undefined, cursor: params.get("cursor") ?? undefined });
+    const result = await listAdminInteractions({ type: params.get("type") ?? undefined, status: params.get("status") ?? undefined, q: params.get("q") ?? undefined, from: params.get("from") ?? undefined, to: params.get("to") ?? undefined, fileType: params.get("fileType") ?? undefined, scoreMin: scoreMin.data, scoreMax: scoreMax.data, cursor: params.get("cursor") ?? undefined });
     return result ? NextResponse.json(result, { headers: { "Cache-Control": "private, no-store" } }) : NextResponse.json({ error: "Interaction storage is unavailable." }, { status: 503 });
   } catch (error) {
     return NextResponse.json({ error: error instanceof Error ? error.message : "Invalid interaction filters." }, { status: 400 });

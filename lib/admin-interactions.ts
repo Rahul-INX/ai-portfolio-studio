@@ -25,13 +25,14 @@ function after(seek: Seek) {
   return { AND: [{ OR: [{ createdAt: { lt: createdAt } }, { createdAt, id: { lt: seek.id } }] }] };
 }
 
-export async function listAdminInteractions(input: { type?: string; status?: string; q?: string; from?: string; to?: string; fileType?: string; cursor?: string }) {
+export async function listAdminInteractions(input: { type?: string; status?: string; q?: string; from?: string; to?: string; fileType?: string; scoreMin?: number; scoreMax?: number; cursor?: string }) {
   if (!canReadDatabase()) return null;
   const type = input.type === "job-fit" || input.type === "portfolio-chat" ? input.type : "all";
   const status = input.status && input.status !== "all" ? input.status.toUpperCase() : undefined;
   const q = input.q?.trim().slice(0, 100);
   const sessionQuery = q?.replace(/^VIS-/i, "");
   const fileType = input.fileType;
+  const scoreFiltered = input.scoreMin !== undefined || input.scoreMax !== undefined;
   const from = input.from ? new Date(input.from) : undefined;
   const to = input.to ? new Date(/^\d{4}-\d{2}-\d{2}$/.test(input.to) ? `${input.to}T23:59:59.999Z` : input.to) : undefined;
   if ((from && !Number.isFinite(from.valueOf())) || (to && !Number.isFinite(to.valueOf()))) throw new Error("Invalid date filter.");
@@ -39,12 +40,16 @@ export async function listAdminInteractions(input: { type?: string; status?: str
   const now = new Date();
   const createdAt = { ...(from ? { gte: from } : {}), ...(to ? { lte: to } : {}) };
   const decoded = decodeCursor(input.cursor);
-  const jobFitFilters = {
+  const jobFitBaseFilters = {
     expiresAt: { gt: now },
     ...(Object.keys(createdAt).length ? { createdAt } : {}),
     ...(status === "ACTIVE" || status === "INTERRUPTED" ? { id: "__no_job_fit_record__" } : status ? { status: status as "QUEUED" | "CORE_COMPLETE" | "RESEARCHING" | "COMPLETE" | "FAILED" } : {}),
     ...(fileType && fileType !== "all" ? { sourceContentType: fileType } : {}),
     ...(q ? { OR: [{ role: { contains: q, mode: "insensitive" as const } }, { company: { contains: q, mode: "insensitive" as const } }, { location: { contains: q, mode: "insensitive" as const } }, { fileName: { contains: q, mode: "insensitive" as const } }, ...(sessionQuery ? [{ sessionHash: { contains: sessionQuery.toLowerCase() } }] : [])] } : {}),
+  };
+  const jobFitFilters = {
+    ...jobFitBaseFilters,
+    ...(scoreFiltered ? { fitScore: { ...(input.scoreMin !== undefined ? { gte: input.scoreMin } : {}), ...(input.scoreMax !== undefined ? { lte: input.scoreMax } : {}) } } : {}),
   };
   const chatFilters = {
     expiresAt: { gt: now },
@@ -55,16 +60,17 @@ export async function listAdminInteractions(input: { type?: string; status?: str
   const jobFitWhere = { ...jobFitFilters, ...after(decoded.jobFit) };
   const chatWhere = { ...chatFilters, ...after(decoded.chat) };
   try {
-    const [jobFitRows, chatRows, total, chats, jobFits, expiring] = await Promise.all([
-      type === "portfolio-chat" ? [] : prisma.jobFitInquiry.findMany({ where: jobFitWhere, orderBy: [{ createdAt: "desc" }, { id: "desc" }], take: pageSize + 1, select: { id: true, role: true, company: true, location: true, status: true, fileName: true, sourceContentType: true, fileSizeBand: true, sourceAssetId: true, sourceEncryptedValue: true, sessionHash: true, createdAt: true, expiresAt: true, _count: { select: { chats: true } } } }),
-      type === "job-fit" || fileType ? [] : prisma.portfolioAssistantConversation.findMany({ where: chatWhere, orderBy: [{ createdAt: "desc" }, { id: "desc" }], take: pageSize + 1, select: { id: true, sessionHash: true, pagePath: true, status: true, turnCount: true, createdAt: true, expiresAt: true } }),
-      Promise.all([type === "portfolio-chat" ? 0 : prisma.jobFitInquiry.count({ where: jobFitFilters }), type === "job-fit" || fileType ? 0 : prisma.portfolioAssistantConversation.count({ where: chatFilters })]),
+    const [jobFitRows, chatRows, total, chats, jobFits, expiring, groupedScores] = await Promise.all([
+      type === "portfolio-chat" ? [] : prisma.jobFitInquiry.findMany({ where: jobFitWhere, orderBy: [{ createdAt: "desc" }, { id: "desc" }], take: pageSize + 1, select: { id: true, role: true, company: true, location: true, status: true, fitScore: true, fileName: true, sourceContentType: true, fileSizeBand: true, sourceAssetId: true, sourceEncryptedValue: true, sessionHash: true, createdAt: true, expiresAt: true, _count: { select: { chats: true } } } }),
+      type === "job-fit" || fileType || scoreFiltered ? [] : prisma.portfolioAssistantConversation.findMany({ where: chatWhere, orderBy: [{ createdAt: "desc" }, { id: "desc" }], take: pageSize + 1, select: { id: true, sessionHash: true, pagePath: true, status: true, turnCount: true, createdAt: true, expiresAt: true } }),
+      Promise.all([type === "portfolio-chat" ? 0 : prisma.jobFitInquiry.count({ where: jobFitFilters }), type === "job-fit" || fileType || scoreFiltered ? 0 : prisma.portfolioAssistantConversation.count({ where: chatFilters })]),
       prisma.portfolioAssistantConversation.count({ where: { expiresAt: { gt: now } } }),
       prisma.jobFitInquiry.count({ where: { expiresAt: { gt: now } } }),
-      prisma.jobFitInquiry.count({ where: { expiresAt: { gt: now, lte: new Date(now.getTime() + 30 * 86_400_000) } } })
+      prisma.jobFitInquiry.count({ where: { expiresAt: { gt: now, lte: new Date(now.getTime() + 30 * 86_400_000) } } }),
+      type === "portfolio-chat" ? [] : prisma.jobFitInquiry.groupBy({ by: ["fitScore"], where: { ...jobFitBaseFilters, fitScore: { not: null } }, _count: { _all: true } })
     ]);
-    const jobFit = jobFitRows.map((row) => ({ id: row.id, type: "job-fit" as const, title: row.role || "Job Fit review", company: row.company, pagePath: null, session: `VIS-${row.sessionHash.slice(0, 6).toUpperCase()}`, status: row.status, fileName: row.fileName, contentType: row.sourceContentType, fileSizeBand: row.fileSizeBand, sourceAvailable: Boolean(row.sourceAssetId || row.sourceEncryptedValue), count: row._count.chats, createdAt: row.createdAt, expiresAt: row.expiresAt }));
-    const chat = chatRows.map((row) => ({ id: row.id, type: "portfolio-chat" as const, title: "Portfolio chat", company: null, pagePath: row.pagePath, session: `VIS-${row.sessionHash.slice(0, 6).toUpperCase()}`, status: row.status, fileName: null, contentType: null, fileSizeBand: null, sourceAvailable: false, count: row.turnCount, createdAt: row.createdAt, expiresAt: row.expiresAt }));
+    const jobFit = jobFitRows.map((row) => ({ id: row.id, type: "job-fit" as const, title: row.role || "Job Fit review", company: row.company, pagePath: null, session: `VIS-${row.sessionHash.slice(0, 6).toUpperCase()}`, status: row.status, fitScore: row.fitScore, fileName: row.fileName, contentType: row.sourceContentType, fileSizeBand: row.fileSizeBand, sourceAvailable: Boolean(row.sourceAssetId || row.sourceEncryptedValue), count: row._count.chats, createdAt: row.createdAt, expiresAt: row.expiresAt }));
+    const chat = chatRows.map((row) => ({ id: row.id, type: "portfolio-chat" as const, title: "Portfolio chat", company: null, pagePath: row.pagePath, session: `VIS-${row.sessionHash.slice(0, 6).toUpperCase()}`, status: row.status, fitScore: null, fileName: null, contentType: null, fileSizeBand: null, sourceAvailable: false, count: row.turnCount, createdAt: row.createdAt, expiresAt: row.expiresAt }));
     const merged = [...jobFit, ...chat].sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime() || a.type.localeCompare(b.type) || b.id.localeCompare(a.id));
     const page = merged.slice(0, pageSize);
     const next = { ...decoded };
@@ -73,7 +79,8 @@ export async function listAdminInteractions(input: { type?: string; status?: str
     return {
       items: page,
       nextCursor: hasMore ? Buffer.from(JSON.stringify(next)).toString("base64url") : null,
-      total: total[0] + total[1], chats, jobFits, expiring
+      total: total[0] + total[1], chats, jobFits, expiring,
+      scoreDistribution: groupedScores.flatMap(({ fitScore, _count }) => fitScore === null ? [] : [{ score: fitScore, count: _count._all }])
     };
   } catch (error) {
     if (error instanceof Error && /cursor|date filter/i.test(error.message)) throw error;

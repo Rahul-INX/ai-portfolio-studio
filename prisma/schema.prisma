@@ -402,6 +402,7 @@ model JobFitInquiry {
   sourceIv           String?
   sourceAuthTag      String?
   coreResult         Json?
+  fitScore           Int?
   researchResult     Json?
   completedAt        DateTime?
   expiresAt          DateTime
@@ -421,6 +422,7 @@ model JobFitInquiry {
   @@index([status, createdAt])
   @@index([expiresAt])
   @@index([expiresAt, createdAt, id])
+  @@index([fitScore])
   @@index([publicApprovedAt, createdAt])
 }
 

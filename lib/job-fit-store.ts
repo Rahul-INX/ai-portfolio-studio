@@ -25,6 +25,11 @@ export function jobFitSourceEncryptedColumns(value: { encryptedValue: string; iv
   return { sourceEncryptedValue: value.encryptedValue, sourceIv: value.iv, sourceAuthTag: value.authTag };
 }
 
+function fitScoreProjection(result: JobFitIntelligenceResult) {
+  const score = result.scoring?.fitScore;
+  return Number.isInteger(score) && score >= 0 && score <= 100 ? score : null;
+}
+
 export function readAdminJobFitJd(value: { encryptedValue: string; iv: string; authTag: string } | null) {
   if (!value) return { jdText: null, jdTextUnavailable: false };
   try { return { jdText: decryptJobFitData(value), jdTextUnavailable: false }; }
@@ -96,6 +101,7 @@ export async function persistJobFitInquiry(input: {
         sourceContentType: input.attachment?.contentType,
         ...(sourceEncrypted ? jobFitSourceEncryptedColumns(sourceEncrypted) : {}),
         coreResult: input.result,
+        fitScore: fitScoreProjection(input.result),
         expiresAt: interactionExpiryFrom(),
         ...(status === "COMPLETE" ? { completedAt: new Date() } : {}),
         events: { create: [
@@ -182,7 +188,7 @@ export async function finishJobFitResearch(inquiryId: string, research: JobFitIn
     const core = inquiry.coreResult as unknown as JobFitIntelligenceResult;
     const status = jobFitResearchCompletionStatus(research.status);
     const result = { ...core, research };
-    await prisma.jobFitInquiry.update({ where: { id: inquiryId }, data: { status, coreResult: result, researchResult: research, ...(status === "COMPLETE" ? { completedAt: new Date() } : {}) } });
+    await prisma.jobFitInquiry.update({ where: { id: inquiryId }, data: { status, coreResult: result, fitScore: fitScoreProjection(result), researchResult: research, ...(status === "COMPLETE" ? { completedAt: new Date() } : {}) } });
     await prisma.jobFitStageEvent.create({ data: { inquiryId, stage: "research", status: research.status, detail: research.note } });
     await saveJobFitBrief(inquiryId, result);
     return true;
