@@ -64,8 +64,6 @@ export async function POST(request: Request) {
     const data = Buffer.from(await file.arrayBuffer());
     const stored = await prisma.mediaAsset.create({
       data: {
-        provider: "NEON",
-        externalId: `neon:${crypto.randomUUID()}`,
         fileName: safeFileName(file.name, "portfolio-image"),
         contentType: fileType,
         size: data.length,

@@ -27,11 +27,6 @@ enum Visibility {
   ARCHIVED
 }
 
-enum MediaProvider {
-  GOOGLE_DRIVE
-  NEON
-}
-
 enum DocumentKind {
   RESUME
   CV
@@ -530,30 +525,14 @@ model StoredFile {
   @@index([createdAt])
 }
 
-model DriveConnection {
-  id             String   @id @default("main")
-  accountEmail   String?
-  encryptedValue String
-  iv             String
-  authTag        String
-  rootFolderId   String
-  folderIds      Json
-  connectedAt    DateTime @default(now())
-  lastVerifiedAt DateTime?
-  updatedAt      DateTime @updatedAt
-}
-
 model MediaAsset {
   id                  String        @id @default(cuid())
-  provider            MediaProvider @default(GOOGLE_DRIVE)
-  externalId          String        @unique
   fileName            String
   contentType         String
   size                Int
-  data                Bytes?
+  data                Bytes
   optimizedImageData  Bytes?
   folder              String
-  optimizedImageExternalId String?
   createdAt           DateTime      @default(now())
   trashedAt           DateTime?
   jobFitBrief         JobFitInquiry? @relation("JobFitRecruiterBrief")

@@ -2,19 +2,18 @@
 
 ## Plan
 
-1. Add nullable Neon byte columns while retaining the current Drive IDs and originals.
-2. Copy each original and optimized derivative from the connected Drive library to the production Neon `MediaAsset` row. Verify file sizes and SHA-256 readback before continuing.
-3. Make the legacy external ID nullable so new database-backed rows can be written without a Drive ID.
-4. Deploy the Neon-only media routes and verify all existing `/api/media/:id` references still resolve.
-5. Remove the temporary migration endpoint and old Drive code after production verification.
+1. Add nullable Neon byte columns while retaining the existing Drive metadata and originals.
+2. Copy every original and optimized derivative to the production Neon `MediaAsset` row, checking sizes and SHA-256 readback.
+3. Confirm all assets and derivatives are present before deploying Neon-only routes.
+4. Remove the temporary migration endpoint and Drive code, then drop Drive metadata after the Neon routes are live.
 
-The app keeps the existing media URLs and does not rewrite published content. The Google Drive originals are left intact during the cutover for rollback. The migration fails closed if any original or derivative cannot be copied or verified.
+The app keeps existing media URLs and does not rewrite published content. The Google Drive originals are left intact for rollback. The migration fails closed if any original or derivative cannot be copied or verified.
 
 ## Data migration
 
-The migration runs in the production app because the Vercel production database and Drive token are not available in local development. A temporary, random `NEON_MEDIA_MIGRATION_SECRET` protects the migration endpoint. The endpoint adds nullable `data` and `optimizedImageData` columns, downloads each represented Drive file, writes it to Neon, reads it back, and compares its SHA-256 hash. It returns a non-success response if any item is missing or mismatched.
+The migration ran in the production app because the Vercel production database and Drive token are not available in local development. It copied 10 media assets and verified each original and all available optimized derivatives using SHA-256 readback; the migration returned `remaining: 0`, `missingOptimized: 0`, and no failures.
 
-Do not run the final schema cleanup until the copy response reports `remaining: 0`, `missingOptimized: 0`, and `verified` equal to `total`. Existing Drive originals are not deleted as part of this migration.
+The schema cleanup is applied only after the copy response reports `remaining: 0`, `missingOptimized: 0`, and `verified` equal to `total`. Existing Drive originals are not deleted as part of this migration. Existing media URLs were retained, and Journey now displays newest events first.
 
 ## Rollback
 

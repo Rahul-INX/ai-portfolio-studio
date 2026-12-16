@@ -5,8 +5,8 @@ import { isAllowedAdminEmail } from "@/lib/admin-identity";
 import { prisma } from "@/lib/prisma";
 
 const adminEmail = process.env.ADMIN_EMAIL?.trim().toLowerCase();
-const googleClientId = process.env.GOOGLE_AUTH_CLIENT_ID ?? process.env.GOOGLE_DRIVE_CLIENT_ID;
-const googleClientSecret = process.env.GOOGLE_AUTH_CLIENT_SECRET ?? process.env.GOOGLE_DRIVE_CLIENT_SECRET;
+const googleClientId = process.env.GOOGLE_AUTH_CLIENT_ID;
+const googleClientSecret = process.env.GOOGLE_AUTH_CLIENT_SECRET;
 const googleEnabled = Boolean(googleClientId && googleClientSecret);
 
 export const authOptions: NextAuthOptions = {

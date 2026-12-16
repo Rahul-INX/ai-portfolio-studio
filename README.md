@@ -35,7 +35,8 @@ stable `/api/media/[id]` URLs. Documents and resumes use the same database throu
 `/api/files/[id]`. Database uploads are limited to 4 MB per file to stay within
 the Vercel request limit; the browser optimizes supported images before upload.
 Existing Drive media must be copied and byte-verified in the production Neon
-database before the final storage cutover.
+database before the final storage cutover. Supported CMS images are optimized in
+the browser before upload; files larger than 4 MB are rejected by the app.
 
 ## Content Safety
 

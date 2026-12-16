@@ -1,6 +1,5 @@
 import { canReadDatabase, markDatabaseUnavailable } from "@/lib/database-availability";
 import { decryptPortfolioAssistantTurn } from "@/lib/portfolio-assistant-store";
-import { trashDriveAsset } from "@/lib/google-drive";
 import { getAdminJobFitInquiry } from "@/lib/job-fit-store";
 import { mediaReferences } from "@/lib/media-references";
 import { prisma } from "@/lib/prisma";
@@ -114,16 +113,16 @@ export async function deleteAdminInteraction(type: Type, id: string) {
 
   let inquiry: {
     id: string;
-    briefAsset: { id: string; provider: string; externalId: string } | null;
-    sourceAsset: { id: string; provider: string; externalId: string } | null;
+    briefAsset: { id: string } | null;
+    sourceAsset: { id: string } | null;
   } | null;
   try {
     inquiry = await prisma.jobFitInquiry.findUnique({
       where: { id },
       select: {
         id: true,
-        briefAsset: { select: { id: true, provider: true, externalId: true } },
-        sourceAsset: { select: { id: true, provider: true, externalId: true } },
+        briefAsset: { select: { id: true } },
+        sourceAsset: { select: { id: true } },
       },
     });
   } catch (error) {
@@ -144,12 +143,6 @@ export async function deleteAdminInteraction(type: Type, id: string) {
   } catch (error) {
     markDatabaseUnavailable(error);
     return "unavailable" as const;
-  }
-
-  try {
-    await Promise.all(removableAssets.filter((asset) => asset.provider === "GOOGLE_DRIVE").map((asset) => trashDriveAsset(asset.externalId)));
-  } catch {
-    return "drive-failed" as const;
   }
 
   try {

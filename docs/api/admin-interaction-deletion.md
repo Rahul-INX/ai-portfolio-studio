@@ -34,12 +34,12 @@ interaction read routes.
 | 503 | Interaction database is unavailable before processing | `{ "error": "Interaction storage is unavailable." }` |
 
 Missing or already deleted records are reported under `failed` as
-`not found or no longer available`; a storage or Drive cleanup failure is
-reported with a safe generic message. A failed Job Fit deletion keeps its
+`not found or no longer available`; a storage failure is reported with a safe
+generic message. A failed Job Fit deletion keeps its
 inquiry and message history. Successful Job Fit deletion cascades to its chats,
 processing events, and share links. A successful portfolio-chat deletion
-cascades to its turns. Job Fit Drive assets are removed when unreferenced by
-other content; shared assets are retained.
+cascades to its turns. Job Fit media assets are removed from Neon when
+unreferenced by other content; shared assets are retained.
 
 ### Processing limits
 
@@ -47,13 +47,13 @@ other content; shared assets are retained.
 - The UI asks for confirmation before submitting a permanent deletion.
 - Results are per record so partial failures remain visible and retryable.
 - The endpoint returns `Cache-Control: no-store` and does not echo message
-  content, filenames, tokens, or database/Drive error details.
+  content, filenames, tokens, or database error details.
 
 ## Review checklist
 
 - Matches the existing admin role guard.
 - Validates type, ID, batch size, and duplicate entries at the API boundary.
 - Bounds concurrent work and exposes partial results without hiding failures.
-- Does not report a Job Fit record deleted if its required Drive cleanup fails.
+- Does not report a Job Fit record deleted if its required database cleanup fails.
 - Cascades only data owned by the selected interaction and protects shared
   portfolio assets.

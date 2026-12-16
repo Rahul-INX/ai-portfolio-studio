@@ -47,7 +47,7 @@ async function saveJobFitBrief(inquiryId: string, result: JobFitIntelligenceResu
   try {
     const title = result.metadata.role?.replace(/[^a-z0-9]+/gi, "-").replace(/(^-|-$)/g, "").toLowerCase() || "role";
     const data = Buffer.from(renderJobFitRecruiterBrief(result));
-    const asset = await prisma.mediaAsset.create({ data: { provider: "NEON", externalId: `neon:${crypto.randomUUID()}`, fileName: `job-fit-${title}-brief.md`, contentType: "text/markdown; charset=utf-8", size: data.length, data, folder: "supporting" } });
+    const asset = await prisma.mediaAsset.create({ data: { fileName: `job-fit-${title}-brief.md`, contentType: "text/markdown; charset=utf-8", size: data.length, data, folder: "supporting" } });
     await prisma.jobFitInquiry.update({ where: { id: inquiryId }, data: { briefAssetId: asset.id } });
     await prisma.jobFitStageEvent.create({ data: { inquiryId, stage: "recruiter-brief", status: "complete", detail: "A private, cited recruiter brief was saved in Neon." } });
     return true;
@@ -60,7 +60,7 @@ async function saveJobFitBrief(inquiryId: string, result: JobFitIntelligenceResu
 async function saveJobFitSource(inquiryId: string, attachment?: { fileName: string; contentType: string; data: Buffer }) {
   if (!attachment) return false;
   try {
-    const asset = await prisma.mediaAsset.create({ data: { provider: "NEON", externalId: `neon:${crypto.randomUUID()}`, ...attachment, size: attachment.data.length, data: Uint8Array.from(attachment.data), folder: "supporting" } });
+    const asset = await prisma.mediaAsset.create({ data: { ...attachment, size: attachment.data.length, data: Uint8Array.from(attachment.data), folder: "supporting" } });
     await prisma.jobFitInquiry.update({ where: { id: inquiryId }, data: { sourceAssetId: asset.id } });
     await prisma.jobFitStageEvent.create({ data: { inquiryId, stage: "source-document", status: "complete", detail: "The original JD attachment was retained in Neon." } });
     return true;
@@ -194,7 +194,7 @@ export async function getJobFitInquiry(inquiryId: string, sessionId: string) {
   try {
     return await prisma.jobFitInquiry.findFirst({
       where: { id: inquiryId, sessionHash: jobFitSessionHash(sessionId), expiresAt: { gt: new Date() } },
-      include: { events: { orderBy: { createdAt: "asc" } }, chats: { orderBy: { createdAt: "asc" } }, briefAsset: { select: { id: true, fileName: true, contentType: true, size: true } }, sourceAsset: { select: { id: true, fileName: true, contentType: true, size: true, externalId: true } } },
+      include: { events: { orderBy: { createdAt: "asc" } }, chats: { orderBy: { createdAt: "asc" } }, briefAsset: { select: { id: true, fileName: true, contentType: true, size: true } }, sourceAsset: { select: { id: true, fileName: true, contentType: true, size: true } } },
     });
   } catch (error) { markDatabaseUnavailable(error); return null; }
 }
@@ -221,7 +221,7 @@ export async function listAdminJobFitInquiries() {
 export async function getAdminJobFitInquiry(inquiryId: string) {
   if (!canReadDatabase() || !process.env.JOB_FIT_DATA_ENCRYPTION_KEY) return null;
   try {
-    const inquiry = await prisma.jobFitInquiry.findFirst({ where: { id: inquiryId, expiresAt: { gt: new Date() } }, include: { events: { orderBy: { createdAt: "asc" } }, chats: { orderBy: { createdAt: "asc" } }, briefAsset: { select: { id: true, fileName: true, contentType: true, size: true } }, sourceAsset: { select: { id: true, fileName: true, contentType: true, size: true, externalId: true } } } });
+    const inquiry = await prisma.jobFitInquiry.findFirst({ where: { id: inquiryId, expiresAt: { gt: new Date() } }, include: { events: { orderBy: { createdAt: "asc" } }, chats: { orderBy: { createdAt: "asc" } }, briefAsset: { select: { id: true, fileName: true, contentType: true, size: true } }, sourceAsset: { select: { id: true, fileName: true, contentType: true, size: true } } } });
     if (!inquiry) return null;
     const jd = inquiry.jdEncryptedValue && inquiry.jdIv && inquiry.jdAuthTag ? readAdminJobFitJd({ encryptedValue: inquiry.jdEncryptedValue, iv: inquiry.jdIv, authTag: inquiry.jdAuthTag }) : readAdminJobFitJd(null);
     return { ...inquiry, ...jd };
