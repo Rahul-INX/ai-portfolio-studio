@@ -1,6 +1,6 @@
-import { createHash, timingSafeEqual } from "node:crypto";
+import { createHash, createHmac, randomBytes, timingSafeEqual } from "node:crypto";
 import { NextResponse } from "next/server";
-import { downloadDriveAsset, verifyDriveConnection } from "@/lib/google-drive";
+import { downloadDriveAsset, driveAuthorizationUrl, verifyDriveConnection } from "@/lib/google-drive";
 import { prisma } from "@/lib/prisma";
 
 export const runtime = "nodejs";
@@ -32,6 +32,11 @@ export async function POST(request: Request) {
   if (!authorized(request)) return NextResponse.json({ error: "Unauthorized." }, { status: 401 });
   try {
     const requestBody = await request.json().catch(() => ({})) as { action?: string; clientIdHash?: string; clientSecretHash?: string };
+    if (requestBody.action === "authorization-url") {
+      const seed = `${Date.now()}.${randomBytes(16).toString("hex")}`;
+      const state = `${seed}.${createHmac("sha256", process.env.NEON_MEDIA_MIGRATION_SECRET!).update(seed).digest("base64url")}`;
+      return NextResponse.json({ url: driveAuthorizationUrl(state) }, { headers: { "Cache-Control": "no-store" } });
+    }
     if (requestBody.action === "verify-auth") {
       const same = (value: string | undefined, candidate: string | undefined) => Boolean(value && candidate && digest(Buffer.from(value)) === candidate);
       return NextResponse.json({ clientIdMatches: same(process.env.GOOGLE_DRIVE_CLIENT_ID, requestBody.clientIdHash), clientSecretMatches: same(process.env.GOOGLE_DRIVE_CLIENT_SECRET, requestBody.clientSecretHash) }, { headers: { "Cache-Control": "no-store" } });
