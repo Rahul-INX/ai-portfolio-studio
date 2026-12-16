@@ -28,8 +28,9 @@ export function driveAuthorizationUrl(state: string) {
 
 async function tokenRequest(params: URLSearchParams) {
   const response = await fetch("https://oauth2.googleapis.com/token", { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" }, body: params });
-  if (!response.ok) throw new Error("Google could not authorize this Drive connection.");
-  return response.json() as Promise<{ access_token?: string; refresh_token?: string; expires_in?: number }>;
+  const result = await response.json().catch(() => ({})) as { access_token?: string; refresh_token?: string; expires_in?: number; error?: string };
+  if (!response.ok) throw new Error(`Google token request failed (${response.status}, ${result.error ?? "unknown"}).`);
+  return result;
 }
 
 export async function exchangeDriveCode(code: string) {
