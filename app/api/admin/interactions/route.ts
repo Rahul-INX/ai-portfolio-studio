@@ -65,7 +65,7 @@ export async function DELETE(request: Request) {
       else failed.push({
         ...item,
         error: result === "drive-failed"
-          ? "Could not remove associated Job Fit files from Drive; this interaction was kept."
+          ? "Could not remove associated Job Fit files; this interaction was kept."
           : result === "not-found"
             ? "Interaction was not found or is no longer available."
             : "Interaction storage is unavailable; this interaction was kept.",

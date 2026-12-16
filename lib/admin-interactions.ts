@@ -114,16 +114,16 @@ export async function deleteAdminInteraction(type: Type, id: string) {
 
   let inquiry: {
     id: string;
-    briefAsset: { id: string; externalId: string } | null;
-    sourceAsset: { id: string; externalId: string } | null;
+    briefAsset: { id: string; provider: string; externalId: string } | null;
+    sourceAsset: { id: string; provider: string; externalId: string } | null;
   } | null;
   try {
     inquiry = await prisma.jobFitInquiry.findUnique({
       where: { id },
       select: {
         id: true,
-        briefAsset: { select: { id: true, externalId: true } },
-        sourceAsset: { select: { id: true, externalId: true } },
+        briefAsset: { select: { id: true, provider: true, externalId: true } },
+        sourceAsset: { select: { id: true, provider: true, externalId: true } },
       },
     });
   } catch (error) {
@@ -147,7 +147,7 @@ export async function deleteAdminInteraction(type: Type, id: string) {
   }
 
   try {
-    await Promise.all(removableAssets.map((asset) => trashDriveAsset(asset.externalId)));
+    await Promise.all(removableAssets.filter((asset) => asset.provider === "GOOGLE_DRIVE").map((asset) => trashDriveAsset(asset.externalId)));
   } catch {
     return "drive-failed" as const;
   }

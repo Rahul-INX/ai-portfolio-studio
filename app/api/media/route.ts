@@ -8,7 +8,6 @@ import {
   MAX_DATABASE_FILE_SIZE,
   requestIsTooLarge,
   safeFileName,
-  storedFileUrl,
 } from "@/lib/stored-files";
 
 export const runtime = "nodejs";
@@ -36,8 +35,12 @@ export async function POST(request: Request) {
 
     const formData = await request.formData().catch(() => null);
     const file = formData?.get("file");
+    const folder = formData?.get("folder");
     if (!(file instanceof File)) {
       return errorResponse("No image provided.", 400);
+    }
+    if (typeof folder !== "string" || !["profile", "projects", "case-studies", "experiments", "blogs", "dashboards", "achievements", "resume", "cv", "supporting"].includes(folder)) {
+      return errorResponse("Choose a valid media destination.", 400);
     }
     if (!file.size) {
       return errorResponse("The uploaded image is empty.", 400);
@@ -58,17 +61,21 @@ export async function POST(request: Request) {
       }
     }
 
-    const stored = await prisma.storedFile.create({
+    const data = Buffer.from(await file.arrayBuffer());
+    const stored = await prisma.mediaAsset.create({
       data: {
+        provider: "NEON",
+        externalId: `neon:${crypto.randomUUID()}`,
         fileName: safeFileName(file.name, "portfolio-image"),
         contentType: fileType,
-        size: file.size,
-        data: Buffer.from(await file.arrayBuffer()),
+        size: data.length,
+        data,
+        folder,
       },
       select: { id: true },
     });
 
-    return NextResponse.json({ url: storedFileUrl(stored.id) }, { status: 201 });
+    return NextResponse.json({ url: `/api/media/${encodeURIComponent(stored.id)}` }, { status: 201 });
   } catch (error) {
     console.error(`[media:${requestId}] Database upload failed`, error);
     return NextResponse.json(

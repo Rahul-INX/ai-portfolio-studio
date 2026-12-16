@@ -27,6 +27,11 @@ enum Visibility {
   ARCHIVED
 }
 
+enum MediaProvider {
+  GOOGLE_DRIVE
+  NEON
+}
+
 enum DocumentKind {
   RESUME
   CV
@@ -37,10 +42,6 @@ enum AiProviderType {
   OPENAI
   ANTHROPIC
   XAI
-}
-
-enum MediaProvider {
-  GOOGLE_DRIVE
 }
 
 enum JobFitInquiryStatus {
@@ -543,18 +544,20 @@ model DriveConnection {
 }
 
 model MediaAsset {
-  id          String        @id @default(cuid())
-  provider    MediaProvider @default(GOOGLE_DRIVE)
-  externalId  String        @unique
-  fileName    String
-  contentType String
-  size        Int
-  folder                   String
+  id                  String        @id @default(cuid())
+  provider            MediaProvider @default(GOOGLE_DRIVE)
+  externalId          String        @unique
+  fileName            String
+  contentType         String
+  size                Int
+  data                Bytes?
+  optimizedImageData  Bytes?
+  folder              String
   optimizedImageExternalId String?
-  createdAt                DateTime      @default(now())
-  trashedAt   DateTime?
-  jobFitBrief JobFitInquiry? @relation("JobFitRecruiterBrief")
-  jobFitSource JobFitInquiry? @relation("JobFitSourceDocument")
+  createdAt           DateTime      @default(now())
+  trashedAt           DateTime?
+  jobFitBrief         JobFitInquiry? @relation("JobFitRecruiterBrief")
+  jobFitSource        JobFitInquiry? @relation("JobFitSourceDocument")
 
   @@index([folder, createdAt])
 }

@@ -24,7 +24,7 @@ export default async function TimelinePage() {
 
   // Pre-render all timeline descriptions as sanitized HTML on the server
   const timelineWithHtml = await Promise.all(
-    timeline.map(async (item) => ({
+    [...timeline].sort((a, b) => b.sortOrder - a.sortOrder).map(async (item) => ({
       ...item,
       descriptionHtml: await renderMarkdownToHtml(item.description ?? "")
     }))

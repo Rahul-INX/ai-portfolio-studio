@@ -304,14 +304,12 @@ test("an admin session can open the CMS", async ({ context, page }) => {
   await expect(page.getByText("Open a specific content area")).toBeVisible();
 });
 
-test("Drive storage presents an actionable setup or connected state", async ({ context, page }, testInfo) => {
+test("the CMS identifies Neon as the media store", async ({ context, page }, testInfo) => {
   await authenticate(context, "ADMIN");
   await page.goto("/admin");
   await page.getByText("AI, media storage, and reliability", { exact: true }).click();
-  const panel = page.getByRole("region", { name: "Your portfolio media library" });
-  await expect(panel.getByText(/Open Google setup|Connect Google Drive|Verify connection/, { exact: true })).toBeVisible();
-  await expect(panel).not.toContainText("Internal Server Error");
-  await page.screenshot({ path: testInfo.outputPath("google-drive-setup.png"), fullPage: true });
+  await expect(page.getByText("Portfolio media uploads are stored in Neon with the rest of the application data.")).toBeVisible();
+  await page.screenshot({ path: testInfo.outputPath("neon-media-storage.png"), fullPage: true });
 });
 
 test("CMS failures do not expose database exception details", async ({ context, page }) => {
