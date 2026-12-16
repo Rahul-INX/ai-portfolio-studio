@@ -1,7 +1,6 @@
 import { NextResponse } from "next/server";
 import { getAdminSession } from "@/lib/auth";
 import { decryptJobFitData } from "@/lib/job-fit-data-crypto";
-import { downloadDriveAsset } from "@/lib/google-drive";
 import { canReadDatabase, markDatabaseUnavailable } from "@/lib/database-availability";
 import { prisma } from "@/lib/prisma";
 
@@ -17,8 +16,7 @@ export async function GET(_request: Request, { params }: { params: Promise<{ id:
     let bytes: Buffer;
     let contentType = inquiry.sourceContentType || "application/octet-stream";
     if (inquiry.sourceAsset) {
-      const response = await downloadDriveAsset(inquiry.sourceAsset.externalId);
-      bytes = Buffer.from(await response.arrayBuffer());
+      bytes = Buffer.from(inquiry.sourceAsset.data);
       contentType = inquiry.sourceAsset.contentType;
     } else if (inquiry.sourceEncryptedValue && inquiry.sourceIv && inquiry.sourceAuthTag) {
       bytes = Buffer.from(decryptJobFitData({ encryptedValue: inquiry.sourceEncryptedValue, iv: inquiry.sourceIv, authTag: inquiry.sourceAuthTag }), "base64");

@@ -1,5 +1,4 @@
 import { canReadDatabase, markDatabaseUnavailable } from "@/lib/database-availability";
-import { uploadBufferToDrive } from "@/lib/google-drive";
 import { renderJobFitRecruiterBrief } from "@/lib/job-fit-brief";
 import { decryptJobFitData, encryptJobFitData, jobFitSessionHash, jobFitShareTokenHash, newJobFitShareToken } from "@/lib/job-fit-data-crypto";
 import type { JobFitIntelligenceResult } from "@/lib/job-fit-intelligence";
@@ -47,14 +46,13 @@ function fileSizeBand(bytes: number) {
 async function saveJobFitBrief(inquiryId: string, result: JobFitIntelligenceResult) {
   try {
     const title = result.metadata.role?.replace(/[^a-z0-9]+/gi, "-").replace(/(^-|-$)/g, "").toLowerCase() || "role";
-    const uploaded = await uploadBufferToDrive({
-      fileName: `job-fit-${title}-brief.md`, contentType: "text/markdown; charset=utf-8", data: Buffer.from(renderJobFitRecruiterBrief(result)), folder: "supporting",
-    });
-    await prisma.jobFitInquiry.update({ where: { id: inquiryId }, data: { briefAssetId: uploaded.asset.id } });
-    await prisma.jobFitStageEvent.create({ data: { inquiryId, stage: "recruiter-brief", status: "complete", detail: "A private, cited recruiter brief was saved to Drive." } });
+    const data = Buffer.from(renderJobFitRecruiterBrief(result));
+    const asset = await prisma.mediaAsset.create({ data: { fileName: `job-fit-${title}-brief.md`, contentType: "text/markdown; charset=utf-8", size: data.length, data, folder: "supporting" } });
+    await prisma.jobFitInquiry.update({ where: { id: inquiryId }, data: { briefAssetId: asset.id } });
+    await prisma.jobFitStageEvent.create({ data: { inquiryId, stage: "recruiter-brief", status: "complete", detail: "A private, cited recruiter brief was saved in Neon." } });
     return true;
   } catch {
-    // ponytail: Drive is an optional artifact sink; add queued retries when a durable worker is introduced.
+    // ponytail: the optional brief stays best-effort until a durable retry worker exists.
     return false;
   }
 }
@@ -62,12 +60,12 @@ async function saveJobFitBrief(inquiryId: string, result: JobFitIntelligenceResu
 async function saveJobFitSource(inquiryId: string, attachment?: { fileName: string; contentType: string; data: Buffer }) {
   if (!attachment) return false;
   try {
-    const uploaded = await uploadBufferToDrive({ ...attachment, folder: "supporting" });
-    await prisma.jobFitInquiry.update({ where: { id: inquiryId }, data: { sourceAssetId: uploaded.asset.id } });
-    await prisma.jobFitStageEvent.create({ data: { inquiryId, stage: "source-document", status: "complete", detail: "The original JD attachment was retained in private Drive storage." } });
+    const asset = await prisma.mediaAsset.create({ data: { ...attachment, size: attachment.data.length, data: Uint8Array.from(attachment.data), folder: "supporting" } });
+    await prisma.jobFitInquiry.update({ where: { id: inquiryId }, data: { sourceAssetId: asset.id } });
+    await prisma.jobFitStageEvent.create({ data: { inquiryId, stage: "source-document", status: "complete", detail: "The original JD attachment was retained in Neon." } });
     return true;
   } catch {
-    // ponytail: original source retention is best effort until Drive retry jobs are added.
+    // ponytail: the encrypted JD remains available if the redundant source asset cannot be saved.
     return false;
   }
 }
@@ -196,7 +194,7 @@ export async function getJobFitInquiry(inquiryId: string, sessionId: string) {
   try {
     return await prisma.jobFitInquiry.findFirst({
       where: { id: inquiryId, sessionHash: jobFitSessionHash(sessionId), expiresAt: { gt: new Date() } },
-      include: { events: { orderBy: { createdAt: "asc" } }, chats: { orderBy: { createdAt: "asc" } }, briefAsset: true, sourceAsset: true },
+      include: { events: { orderBy: { createdAt: "asc" } }, chats: { orderBy: { createdAt: "asc" } }, briefAsset: { select: { id: true, fileName: true, contentType: true, size: true } }, sourceAsset: { select: { id: true, fileName: true, contentType: true, size: true } } },
     });
   } catch (error) { markDatabaseUnavailable(error); return null; }
 }
@@ -223,7 +221,7 @@ export async function listAdminJobFitInquiries() {
 export async function getAdminJobFitInquiry(inquiryId: string) {
   if (!canReadDatabase() || !process.env.JOB_FIT_DATA_ENCRYPTION_KEY) return null;
   try {
-    const inquiry = await prisma.jobFitInquiry.findFirst({ where: { id: inquiryId, expiresAt: { gt: new Date() } }, include: { events: { orderBy: { createdAt: "asc" } }, chats: { orderBy: { createdAt: "asc" } }, briefAsset: true, sourceAsset: true } });
+    const inquiry = await prisma.jobFitInquiry.findFirst({ where: { id: inquiryId, expiresAt: { gt: new Date() } }, include: { events: { orderBy: { createdAt: "asc" } }, chats: { orderBy: { createdAt: "asc" } }, briefAsset: { select: { id: true, fileName: true, contentType: true, size: true } }, sourceAsset: { select: { id: true, fileName: true, contentType: true, size: true } } } });
     if (!inquiry) return null;
     const jd = inquiry.jdEncryptedValue && inquiry.jdIv && inquiry.jdAuthTag ? readAdminJobFitJd({ encryptedValue: inquiry.jdEncryptedValue, iv: inquiry.jdIv, authTag: inquiry.jdAuthTag }) : readAdminJobFitJd(null);
     return { ...inquiry, ...jd };

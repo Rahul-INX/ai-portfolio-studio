@@ -1,8 +1,8 @@
 import { NextResponse } from "next/server";
-import { downloadDriveAsset } from "@/lib/google-drive";
 import { decryptJobFitData } from "@/lib/job-fit-data-crypto";
 import { getJobFitInquiry } from "@/lib/job-fit-store";
 import { jobFitSessionFrom } from "@/lib/job-fit-session";
+import { prisma } from "@/lib/prisma";
 
 export const runtime = "nodejs";
 
@@ -11,10 +11,9 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
   const inquiry = await getJobFitInquiry(id, jobFitSessionFrom(request));
   if (!inquiry) return NextResponse.json({ error: "Original JD attachment not found." }, { status: 404 });
   if (inquiry.sourceAsset) {
-    try {
-      const file = await downloadDriveAsset(inquiry.sourceAsset.externalId);
-      return new Response(file.body, { headers: { "Content-Type": inquiry.sourceAsset.contentType, "Content-Length": String(inquiry.sourceAsset.size), "Content-Disposition": `attachment; filename*=UTF-8''${encodeURIComponent(inquiry.sourceAsset.fileName)}`, "Cache-Control": "private, no-store", "X-Content-Type-Options": "nosniff" } });
-    } catch { return NextResponse.json({ error: "Original JD attachment is temporarily unavailable." }, { status: 503 }); }
+    const asset = await prisma.mediaAsset.findUnique({ where: { id: inquiry.sourceAsset.id }, select: { data: true } });
+    if (asset?.data) return new Response(asset.data, { headers: { "Content-Type": inquiry.sourceAsset.contentType, "Content-Length": String(inquiry.sourceAsset.size), "Content-Disposition": `attachment; filename*=UTF-8''${encodeURIComponent(inquiry.sourceAsset.fileName)}`, "Cache-Control": "private, no-store", "X-Content-Type-Options": "nosniff" } });
+
   }
   if (!inquiry.sourceEncryptedValue || !inquiry.sourceIv || !inquiry.sourceAuthTag) return NextResponse.json({ error: "Original JD attachment not found." }, { status: 404 });
   try {

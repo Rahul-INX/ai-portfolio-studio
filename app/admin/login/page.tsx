@@ -7,10 +7,7 @@ export const metadata: Metadata = {
 };
 
 export default function LoginPage() {
-  const googleEnabled = Boolean(
-    (process.env.GOOGLE_AUTH_CLIENT_ID ?? process.env.GOOGLE_DRIVE_CLIENT_ID) &&
-      (process.env.GOOGLE_AUTH_CLIENT_SECRET ?? process.env.GOOGLE_DRIVE_CLIENT_SECRET)
-  );
+  const googleEnabled = Boolean(process.env.GOOGLE_AUTH_CLIENT_ID && process.env.GOOGLE_AUTH_CLIENT_SECRET);
   return (
     <main className="grid min-h-screen place-items-center px-4">
       <section className="surface w-full max-w-md rounded-lg p-6">

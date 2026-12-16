@@ -1,7 +1,6 @@
 import { timingSafeEqual } from "node:crypto";
 import { NextResponse } from "next/server";
 import { canReadDatabase, markDatabaseUnavailable } from "@/lib/database-availability";
-import { trashDriveAsset } from "@/lib/google-drive";
 import { prisma } from "@/lib/prisma";
 
 export const runtime = "nodejs";
@@ -22,7 +21,7 @@ export async function GET(request: Request) {
   if (!canReadDatabase()) return NextResponse.json({ error: "Interaction storage is unavailable." }, { status: 503 });
   const now = new Date();
   try {
-    const expired = await prisma.jobFitInquiry.findMany({ where: { expiresAt: { lte: now } }, orderBy: { expiresAt: "asc" }, take: 1000, select: { id: true, sourceAsset: { select: { id: true, externalId: true } }, briefAsset: { select: { id: true, externalId: true } } } });
+    const expired = await prisma.jobFitInquiry.findMany({ where: { expiresAt: { lte: now } }, orderBy: { expiresAt: "asc" }, take: 1000, select: { id: true, sourceAsset: { select: { id: true } }, briefAsset: { select: { id: true } } } });
     let next = 0;
     let removed = 0;
     let failed = 0;
@@ -31,7 +30,6 @@ export async function GET(request: Request) {
         const row = expired[next++];
         const assets = [row.sourceAsset, row.briefAsset].filter((asset): asset is NonNullable<typeof asset> => Boolean(asset));
         try {
-          for (const asset of assets) await trashDriveAsset(asset.externalId);
           await prisma.$transaction(async (tx) => {
             await tx.jobFitInquiry.delete({ where: { id: row.id } });
             if (assets.length) await tx.mediaAsset.deleteMany({ where: { id: { in: assets.map((asset) => asset.id) } } });

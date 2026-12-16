@@ -8,7 +8,6 @@ import { ContentHealthPanel } from "@/components/content-health-panel";
 import { JobFitSettingsForm } from "@/components/job-fit-settings-form";
 import { JobFitResearchSettings } from "@/components/job-fit-research-settings";
 import { JobFitInquiryReview } from "@/components/job-fit-inquiry-review";
-import { GoogleDriveMediaSettings } from "@/components/google-drive-media-settings";
 import { SiteShell } from "@/components/site-shell";
 import { getAdminSession } from "@/lib/auth";
 import { getCertifications, getExplorerItems, getSiteProfile, getTimeline } from "@/lib/content";
@@ -105,13 +104,12 @@ export default async function AdminPage() {
           <summary className="cursor-pointer list-none p-5 [&::-webkit-details-marker]:hidden">
             <span className="eyebrow">System settings</span>
             <span className="mt-2 block text-lg font-semibold">AI, media storage, and reliability</span>
-            <span className="mt-1 block text-sm text-[var(--muted)]">Open only when changing providers, Drive, or Job Fit behavior.</span>
+            <span className="mt-1 block text-sm text-[var(--muted)]">Portfolio media uploads are stored in Neon with the rest of the application data.</span>
           </summary>
           <div className="border-t hairline px-5 pb-6">
             <JobFitSettingsForm initialSettings={jobFitSettings} />
             <JobFitInquiryReview />
             <JobFitResearchSettings />
-            <GoogleDriveMediaSettings />
             <AiProviderSettings />
           </div>
         </details>

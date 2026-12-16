@@ -39,10 +39,6 @@ enum AiProviderType {
   XAI
 }
 
-enum MediaProvider {
-  GOOGLE_DRIVE
-}
-
 enum JobFitInquiryStatus {
   QUEUED
   CORE_COMPLETE
@@ -529,32 +525,18 @@ model StoredFile {
   @@index([createdAt])
 }
 
-model DriveConnection {
-  id             String   @id @default("main")
-  accountEmail   String?
-  encryptedValue String
-  iv             String
-  authTag        String
-  rootFolderId   String
-  folderIds      Json
-  connectedAt    DateTime @default(now())
-  lastVerifiedAt DateTime?
-  updatedAt      DateTime @updatedAt
-}
-
 model MediaAsset {
-  id          String        @id @default(cuid())
-  provider    MediaProvider @default(GOOGLE_DRIVE)
-  externalId  String        @unique
-  fileName    String
-  contentType String
-  size        Int
-  folder                   String
-  optimizedImageExternalId String?
-  createdAt                DateTime      @default(now())
-  trashedAt   DateTime?
-  jobFitBrief JobFitInquiry? @relation("JobFitRecruiterBrief")
-  jobFitSource JobFitInquiry? @relation("JobFitSourceDocument")
+  id                  String        @id @default(cuid())
+  fileName            String
+  contentType         String
+  size                Int
+  data                Bytes
+  optimizedImageData  Bytes?
+  folder              String
+  createdAt           DateTime      @default(now())
+  trashedAt           DateTime?
+  jobFitBrief         JobFitInquiry? @relation("JobFitRecruiterBrief")
+  jobFitSource        JobFitInquiry? @relation("JobFitSourceDocument")
 
   @@index([folder, createdAt])
 }
