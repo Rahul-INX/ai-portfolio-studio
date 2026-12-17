@@ -81,6 +81,8 @@ test("an authenticated non-admin cannot open or mutate the CMS", async ({ contex
 
   await page.goto("/admin");
   await expect(page).toHaveURL(/\/admin\/login/);
+  await page.goto("/admin/journey");
+  await expect(page).toHaveURL(/\/admin\/login/);
 
   const response = await page.request.delete("/api/content", {
     data: { kind: "project", id: "record-that-must-not-be-read" },
@@ -94,6 +96,7 @@ test("an authenticated non-admin cannot open or mutate the CMS", async ({ contex
     page.request.delete("/api/files/record-that-must-not-be-deleted"),
     page.request.post("/api/document-upload", { multipart: {} }),
     page.request.post("/api/admin/job-fit-settings", { data: {} }),
+    page.request.post("/api/admin/timeline/reorder", { data: { ids: ["timeline-id"] } }),
     page.request.post("/api/admin/portfolio-safety", { multipart: { kind: "project", sourceText: "This source should never reach a provider without an authenticated administrator session because it contains private working notes." } }),
     page.request.post("/api/admin/ai-providers", {
       data: { action: "add-key", provider: "GEMINI", label: "Denied", key: "fake-denied-key" },
@@ -102,6 +105,72 @@ test("an authenticated non-admin cannot open or mutate the CMS", async ({ contex
   for (const denied of deniedWrites) {
     expect(denied.status()).toBe(403);
     expect(await denied.json()).toEqual({ error: "Forbidden" });
+  }
+});
+
+test("timeline reorder rejects duplicate record IDs", async ({ context, page }) => {
+  await authenticate(context, "ADMIN");
+  const response = await page.request.post("/api/admin/timeline/reorder", { data: { ids: ["same-id", "same-id"] } });
+  expect(response.status()).toBe(400);
+  expect(await response.json()).toMatchObject({ error: "Invalid timeline order." });
+});
+
+test("an administrator can open the Journey editor", async ({ context, page }) => {
+  await authenticate(context, "ADMIN");
+  await page.goto("/admin/new-project?kind=timeline&record=new");
+  await expect(page).toHaveURL(/\/admin\/journey\?record=new$/);
+  await expect(page.getByRole("heading", { name: "Journey timeline editor" })).toBeVisible();
+});
+
+test("admin can edit and reorder Journey entries from the focused editor", async ({ context, page }) => {
+  await authenticate(context, "ADMIN");
+  const firstTitle = `Journey first ${randomUUID()}`;
+  const secondTitle = `Journey second ${randomUUID()}`;
+  const ids: string[] = [];
+
+  try {
+    for (const [title, sortOrder] of [[firstTitle, 2_147_483_647], [secondTitle, 2_147_483_646]] as const) {
+      const response = await page.request.post("/api/content", {
+        data: {
+          kind: "timeline",
+          title,
+          period: "2027",
+          description: "A temporary entry for testing the Journey editor and public ordering.",
+          signal: "Planned",
+          sortOrder,
+        },
+      });
+      expect(response.status()).toBe(201);
+      ids.push((await response.json()).item.id);
+    }
+
+    const incomplete = await page.request.post("/api/admin/timeline/reorder", { data: { ids: [ids[0]] } });
+    expect(incomplete.status()).toBe(409);
+
+    await page.goto("/admin/journey");
+    await expect(page.getByRole("heading", { name: "Journey timeline editor" })).toBeVisible();
+
+    const firstRow = page.locator(`[data-entry-id="${ids[0]}"]`);
+    await expect(firstRow).toBeVisible();
+    await firstRow.getByRole("button", { name: `Move ${firstTitle} later` }).click();
+    await page.getByLabel("Year or period").fill("Summer 2027");
+    await page.getByRole("button", { name: "Save changes" }).click();
+    await expect(page.getByText("Saved.")).toBeVisible();
+
+    await page.reload();
+    await expect(page.locator("[data-entry-id]").nth(0)).toHaveAttribute("data-entry-id", ids[1]);
+    await expect(page.locator("[data-entry-id]").nth(1)).toHaveAttribute("data-entry-id", ids[0]);
+    await page.locator(`[data-entry-id="${ids[0]}"] button[aria-pressed]`).click();
+    await expect(page.getByLabel("Year or period")).toHaveValue("Summer 2027");
+
+    await page.goto("/timeline");
+    const renderedTitles = await page.locator("article").allTextContents();
+    expect(renderedTitles.findIndex((value) => value.includes(secondTitle))).toBeLessThan(renderedTitles.findIndex((value) => value.includes(firstTitle)));
+  } finally {
+    for (const id of ids) {
+      const cleanup = await page.request.delete("/api/content", { data: { kind: "timeline", id } });
+      expect(cleanup.status()).toBe(201);
+    }
   }
 });
 
