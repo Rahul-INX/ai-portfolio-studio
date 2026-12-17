@@ -427,14 +427,12 @@ export function deterministicJobFit(
   alignmentEvidence: ContextEvidence[] = evidence
 ): JobFitResult {
   const terms = extractJobTerms(jdText);
-  const scored = evidence
+  const scored = selectRelevantJobEvidence(jdText, evidence, 6)
     .map((item) => {
       const signals = matchedSignals(terms, item);
       return { item, signals, score: signals.length };
     })
-    .filter(({ score }) => score > 0)
-    .sort((a, b) => b.score - a.score)
-    .slice(0, 6);
+    .filter(({ score }) => score > 0);
 
   const rubric = buildJobRubric(jdText);
   const dimensions = rubric.map((criterion) => {

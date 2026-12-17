@@ -38,7 +38,7 @@ export function InlineProfileBlock({
 
   return (
     <div className={className}>
-      <InlineTextEditor label={label} value={value} multiline onSave={save} />
+      <InlineTextEditor label={label} value={value} multiline refineContext={{ kind: "site-profile", field: String(field) }} onSave={save} />
     </div>
   );
 }

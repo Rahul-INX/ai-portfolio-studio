@@ -122,6 +122,50 @@ test("an administrator can open the Journey editor", async ({ context, page }) =
   await expect(page.getByRole("heading", { name: "Journey timeline editor" })).toBeVisible();
 });
 
+test("admin can edit a skill in the focused editor and see it on Journey", async ({ context, page }) => {
+  await authenticate(context, "ADMIN");
+  const marker = randomUUID();
+  const name = `Verification skill ${marker}`;
+  let id = "";
+
+  try {
+    const create = await page.request.post("/api/content", {
+      data: { kind: "skill", name, category: `Verification ${marker}`, level: 73, weight: 4 },
+    });
+    expect(create.status()).toBe(201);
+    id = (await create.json()).item.id;
+
+    await page.goto(`/admin/new-project?kind=skill&record=${id}`);
+    await expect(page).toHaveURL(new RegExp(`/admin/skills\\?record=${id}$`));
+    await expect(page.getByLabel("Name")).toHaveValue(name);
+    await page.getByLabel("Category").fill(`Updated ${marker}`);
+    await page.getByRole("button", { name: "Save changes" }).click();
+    await expect(page.getByText("Saved.")).toBeVisible();
+
+    await page.goto("/timeline#skills");
+    await expect(page.getByText(`Updated ${marker}`, { exact: true })).toBeVisible();
+    await expect(page.getByText(name, { exact: true })).toBeVisible();
+  } finally {
+    if (id) {
+      const cleanup = await page.request.delete("/api/content", { data: { kind: "skill", id } });
+      expect(cleanup.status()).toBe(201);
+    }
+  }
+});
+
+test("Add skill takes keyboard focus to the new form on mobile", async ({ context, page }) => {
+  await authenticate(context, "ADMIN");
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/admin/skills");
+  await page.getByRole("button", { name: "Add skill" }).click();
+  const name = page.getByLabel("Name");
+  await expect(name).toBeFocused();
+  const box = await name.boundingBox();
+  expect(box).not.toBeNull();
+  expect(box!.y).toBeGreaterThanOrEqual(0);
+  expect(box!.y + box!.height).toBeLessThanOrEqual(844);
+});
+
 test("admin can edit and reorder Journey entries from the focused editor", async ({ context, page }) => {
   await authenticate(context, "ADMIN");
   const firstTitle = `Journey first ${randomUUID()}`;
@@ -221,7 +265,7 @@ test("database fallback files follow content visibility and revalidate public ca
   await authenticate(context, "ADMIN");
   const anonymous = await request.newContext({ baseURL: "http://127.0.0.1:3100" });
   const upload = await page.request.post("/api/media", {
-    multipart: { file: { name: "access-check.jpg", mimeType: "image/jpeg", buffer: Buffer.from("temporary access check") } },
+    multipart: { file: { name: "access-check.jpg", mimeType: "image/jpeg", buffer: Buffer.from("temporary access check") }, folder: "supporting" },
   });
   expect(upload.status()).toBe(201);
   const mediaUrl = (await upload.json()).url as string;
@@ -489,6 +533,7 @@ test("an admin can upload, preview, and remove an unused image", async ({ contex
         mimeType: "image/png",
         buffer: Buffer.from("89504e470d0a1a0a0000000d49484452000000010000000108060000001f15c4890000000d49444154789c6360f8cfd00f0004010200fe0e5ac00000000049454e44ae426082", "hex"),
       },
+      folder: "supporting",
     },
   });
   expect(uploaded.status()).toBe(201);

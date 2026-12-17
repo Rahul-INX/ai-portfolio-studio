@@ -213,6 +213,22 @@ test("returns no evidence instead of an unrelated baseline citation", () => {
   assert.equal(result.fitLabel, "Low Evidence");
 });
 
+test("does not use one ambiguous domain word as a deterministic match", () => {
+  const unrelated = {
+    ...evidence[0],
+    title: "Cognitut tutoring project",
+    summary: "A tutoring roadmap that mentions Bloom's taxonomy.",
+    snippet: "",
+    body: "Future analytics could use Bloom's taxonomy.",
+    tags: ["Education"]
+  };
+  const result = deterministicJobFit("Marine ecology researcher for benthic taxonomy and coral surveys", [unrelated]);
+
+  assert.deepEqual(result.topEvidence, []);
+  assert.deepEqual(result.sources, []);
+  assert.equal(result.fitLabel, "Low Evidence");
+});
+
 test("site-wide evidence indexing includes every supported resource type", async () => {
   const allEvidence = await gatherAllPortfolioEvidence("Python RAG AWS leadership certification");
   const kinds = new Set(allEvidence.map((item) => item.kind));

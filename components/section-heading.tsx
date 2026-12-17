@@ -75,6 +75,7 @@ export function SectionHeading({
               label={String(editable.description)}
               value={String(current[editable.description] ?? description)}
               multiline
+              refineContext={{ kind: "site-profile", field: String(editable.description) }}
               onSave={(value) => saveField(editable.description!, value)}
             />
           ) : (

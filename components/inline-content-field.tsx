@@ -43,5 +43,5 @@ export function InlineContentField({
     return <span className={className}>{displayValue}</span>;
   }
 
-  return <InlineTextEditor label={label} value={value} multiline={multiline} onSave={save} />;
+  return <InlineTextEditor label={label} value={value} multiline={multiline} refineContext={{ kind: item.kind, field }} onSave={save} />;
 }

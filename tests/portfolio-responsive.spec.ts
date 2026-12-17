@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { randomUUID } from "node:crypto";
 
 async function expectNoHorizontalOverflow(page: import("@playwright/test").Page) {
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
@@ -89,21 +90,11 @@ test.describe("portfolio platform", () => {
     await page.getByRole("button", { name: /generate fit brief/i }).click();
 
     await expect(page.getByText(/building the role fit brief/i)).toBeVisible();
-    await expect(page.getByRole("navigation", { name: /fit brief sections/i })).toBeVisible({ timeout: 20_000 });
+    await expect(page.getByRole("heading", { name: "What the evidence says" })).toBeVisible({ timeout: 20_000 });
     await expect(page.getByRole("status")).toContainText(/deterministic fallback/i);
-    await expect(page.getByText(/decision/i).first()).toBeVisible();
-    await expect(page.getByRole("heading", { name: /the criteria most likely to change the hiring decision/i })).toBeVisible();
-    await expect(page.getByText(/proven strengths/i)).toBeVisible();
-    await expect(page.getByText(/decision risks/i)).toBeVisible();
-    await expect(page.getByText(/recommended next step/i)).toBeVisible();
-    await page.getByRole("button", { name: /^evidence/i }).click();
-    await expect(page.getByRole("heading", { name: /evidence dashboard/i })).toBeVisible();
-    await expect(page.getByRole("link", { name: /open evidence source/i }).first()).toContainText(/view citation/i);
-    await page.getByRole("button", { name: /^interview/i }).click();
-    await expect(page.getByRole("heading", { name: /gap analysis/i })).toBeVisible();
-    await expect(page.getByRole("heading", { name: /interview probes/i })).toBeVisible();
-    await expect(page.getByRole("heading", { name: /unbiased notes/i })).toBeVisible();
-    await expect(page.getByRole("heading", { name: /analyzed job description/i })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Where to focus" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Portfolio evidence worth opening" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "What external signals mean for this candidate" })).toBeVisible();
     await expect(page.getByLabel(/paste jd text/i)).toBeHidden();
     await page.getByRole("button", { name: /edit jd/i }).click();
     await expect(page.getByLabel(/paste jd text/i)).toBeVisible();
@@ -292,8 +283,8 @@ test.describe("portfolio platform", () => {
     await page.getByRole("link", { name: "Resume", exact: true }).click();
     await expect(page).toHaveURL(/\/timeline#resume-downloads$/);
     await expect(page.getByRole("heading", { name: "Resume & CV Downloads" })).toBeVisible();
-    await expect(page.getByRole("link", { name: "Download Resume" })).toHaveAttribute("href", /\/api\/(?:files|media)\//);
-    await expect(page.getByRole("link", { name: "Download CV" })).toHaveAttribute("href", /\/api\/(?:files|media)\//);
+    await expect(page.getByRole("link", { name: "Download Resume" })).toHaveAttribute("href", /^(?:\/api\/(?:files|media)\/|\/documents\/)/);
+    await expect(page.getByRole("link", { name: "Download CV" })).toHaveAttribute("href", /^(?:\/api\/(?:files|media)\/|\/documents\/)/);
     await page.getByRole("link", { name: "View CV" }).click();
     await expect(page).toHaveURL(/\/cv$/);
     await expect(page.getByRole("heading", { name: "Selected Projects" })).toBeVisible();
@@ -315,12 +306,13 @@ test.describe("portfolio platform", () => {
       data: {
         message: "give me his resume download link",
         path: "/project/dynamic-resume-matcher",
-        history: []
+        history: [],
+        sessionId: randomUUID()
       }
     });
     expect(response.ok()).toBeTruthy();
     const text = await response.text();
-    expect(text).toMatch(/\/api\/(?:files|media)\//);
+    expect(text).toMatch(/(?:\/api\/(?:files|media)\/|\/documents\/)/);
     expect(text).toContain("/timeline#resume-downloads");
   });
 

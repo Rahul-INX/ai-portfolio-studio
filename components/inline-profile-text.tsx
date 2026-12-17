@@ -43,14 +43,14 @@ export function InlineProfileText({
   if (asBlock) {
     return (
       <div className={className}>
-        <InlineTextEditor label={label} value={value} multiline={multiline} onSave={save} />
+        <InlineTextEditor label={label} value={value} multiline={multiline} refineContext={{ kind: "site-profile", field: String(field) }} onSave={save} />
       </div>
     );
   }
 
   return (
     <span className={className}>
-      <InlineTextEditor label={label} value={value} multiline={multiline} onSave={save} />
+      <InlineTextEditor label={label} value={value} multiline={multiline} refineContext={{ kind: "site-profile", field: String(field) }} onSave={save} />
     </span>
   );
 }

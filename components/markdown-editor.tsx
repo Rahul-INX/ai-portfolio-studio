@@ -31,6 +31,7 @@ import {
 import { slugifySection } from "@/lib/citations";
 import { uploadPortfolioMedia } from "@/lib/media-upload";
 import { AiTextRefineButton } from "@/components/ai-text-refine-button";
+import type { PortfolioTextContext } from "@/lib/portfolio-safety";
 
 /* ─── Types ───────────────────────────────────────────────────────── */
 
@@ -52,6 +53,7 @@ type MarkdownEditorProps = {
   required?: boolean;
   minRows?: number;
   placeholder?: string;
+  refineContext?: PortfolioTextContext;
 };
 
 /* ─── Helpers: cursor manipulation ────────────────────────────────── */
@@ -276,6 +278,7 @@ export function MarkdownEditor({
   required,
   minRows = 12,
   placeholder = "Write markdown here…",
+  refineContext,
 }: MarkdownEditorProps) {
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const [viewMode, setViewMode] = useState<ViewMode>("split");
@@ -461,7 +464,7 @@ export function MarkdownEditor({
         <span className="flex items-center justify-between gap-3 text-sm font-medium">
           {label}
           {required && <span className="text-red-500 ml-1">*</span>}
-          <AiTextRefineButton label={label} value={value} onRefined={onChange} onBusyChange={setRefining} />
+          <AiTextRefineButton label={label} value={value} context={refineContext} onRefined={onChange} onBusyChange={setRefining} />
         </span>
       )}
 

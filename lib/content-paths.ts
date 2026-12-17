@@ -27,7 +27,9 @@ export function affectedContentPaths(kind: EditableContentKind, slug?: string) {
               ? ["/", "/explorer", slug ? `/blog/${slug}` : undefined]
               : kind === "dashboard"
                 ? ["/", "/explorer", slug ? `/dashboard/${slug}` : undefined]
-                : kind === "skill" || kind === "achievement"
+              : kind === "skill"
+                ? ["/", "/timeline", "/cv", "/job-fit"]
+                : kind === "achievement"
                   ? ["/"]
                   : ["/timeline"];
 

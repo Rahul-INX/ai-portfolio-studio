@@ -296,7 +296,7 @@ export const getExplorerItems = cache(async (): Promise<ExplorerItem[]> => {
   return [...projects, ...caseStudies, ...experiments, ...blogs, ...dashboards];
 });
 
-export const getSkills = cache(async () => {
+export const getSkills = cache(async (fallbackWhenEmpty = true) => {
   if (!canReadDatabase()) return safeSkills;
   try {
     const rows = await withRetry(() => prisma.skill.findMany({ orderBy: [{ category: "asc" }, { level: "desc" }] }));
@@ -308,7 +308,7 @@ export const getSkills = cache(async () => {
           level: row.level,
           weight: row.weight
         }))
-      : safeSkills;
+      : fallbackWhenEmpty ? safeSkills : [];
   } catch (error) {
     markDatabaseUnavailable(error);
     return safeSkills;
