@@ -1,10 +1,15 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { mediaCacheControl, mediaEtag, mediaNotModified } from "./media-cache";
+import { mediaCacheControl, mediaCdnCacheControl, mediaEtag, mediaNotModified } from "./media-cache";
 
 test("public media stays in a private browser cache and must be revalidated", () => {
   assert.equal(mediaCacheControl(true), "private, max-age=0, must-revalidate");
   assert.equal(mediaCacheControl(false), "private, no-store");
+});
+
+test("only publicly referenced optimized images use a 60-second Vercel cache", () => {
+  assert.equal(mediaCdnCacheControl(true), "max-age=60, must-revalidate");
+  assert.equal(mediaCdnCacheControl(false), null);
 });
 
 test("media validators vary by asset version and representation", () => {

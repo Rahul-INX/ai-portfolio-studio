@@ -2,7 +2,7 @@ import { getServerSession } from "next-auth";
 import { NextResponse } from "next/server";
 import { authOptions, isAdminSession } from "@/lib/auth";
 import { mediaReferences } from "@/lib/media-references";
-import { mediaCacheControl, mediaEtag, mediaNotModified } from "@/lib/media-cache";
+import { mediaCacheControl, mediaCdnCacheControl, mediaEtag, mediaNotModified } from "@/lib/media-cache";
 import { portfolioImageOrOriginal, supportsPortfolioImage } from "@/lib/portfolio-image";
 import { prisma } from "@/lib/prisma";
 
@@ -17,11 +17,13 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
   const asset = await prisma.mediaAsset.findUnique({ where: { id } });
   if (!asset || asset.trashedAt) return notFoundResponse();
   const url = `/api/media/${encodeURIComponent(id)}`;
-  const [session, references] = await Promise.all([getServerSession(authOptions), mediaReferences(url, true)]);
-  if (!references.public && !isAdminSession(session)) return notFoundResponse();
+  const references = await mediaReferences(url, true);
+  if (!references.public && !isAdminSession(await getServerSession(authOptions))) return notFoundResponse();
   const optimizedVariant = new URL(request.url).searchParams.get("variant") === "optimized";
   const etag = mediaEtag(asset.id, asset.size, `${asset.contentType}-${optimizedVariant ? "optimized" : "original"}`);
   const responseHeaders = new Headers({ "Cache-Control": mediaCacheControl(references.public > 0), "X-Content-Type-Options": "nosniff" });
+  const cdnCacheControl = mediaCdnCacheControl(references.public > 0 && optimizedVariant && supportsPortfolioImage(asset.contentType));
+  if (cdnCacheControl) responseHeaders.set("Vercel-CDN-Cache-Control", cdnCacheControl);
   if (references.public) responseHeaders.set("ETag", etag);
   if (references.public && mediaNotModified(request, etag)) return new Response(null, { status: 304, headers: responseHeaders });
   try {
