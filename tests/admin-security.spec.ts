@@ -105,6 +105,49 @@ test("an authenticated non-admin cannot open or mutate the CMS", async ({ contex
   }
 });
 
+test("future Journey entries are visibly planned and honor reduced motion", async ({ context, page }) => {
+  await authenticate(context, "ADMIN");
+  const title = `Future plan ${randomUUID()}`;
+  let id = "";
+
+  try {
+    const create = await page.request.post("/api/content", {
+      data: {
+        kind: "timeline",
+        title,
+        period: "2099",
+        description: "A locally seeded future timeline entry for the Journey presentation check.",
+        signal: "Exploration",
+        sortOrder: 2_147_483_647,
+      },
+    });
+    const created = await create.json();
+    id = created.item?.id ?? "";
+    expect(create.status()).toBe(201);
+    expect(id).toBeTruthy();
+
+    await page.goto("/timeline");
+    const futureCard = page.locator("article").filter({ hasText: title });
+    await expect(futureCard.locator("xpath=..")).toHaveClass(/timeline-future-glow/);
+    await expect(futureCard).toHaveClass(/timeline-future-card/);
+    await expect(futureCard.locator(".timeline-future-planned")).toHaveText("Planned");
+    await expect(futureCard.locator("time")).toHaveAttribute("datetime", "2099");
+    await expect(futureCard.locator("time")).toHaveText("2099");
+    const currentCard = page.locator("article").filter({ hasNot: page.locator("time") }).first();
+    await expect(currentCard.locator("xpath=..")).not.toHaveClass(/timeline-future-glow/);
+    expect(await futureCard.evaluate((element) => getComputedStyle(element.parentElement!, "::before").animationName)).not.toBe("none");
+
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    expect(await futureCard.evaluate((element) => getComputedStyle(element.parentElement!, "::before").animationName)).toBe("none");
+    await expect(futureCard.locator(".timeline-future-planned")).toBeVisible();
+  } finally {
+    if (id) {
+      const cleanup = await page.request.delete("/api/content", { data: { kind: "timeline", id } });
+      expect(cleanup.status()).toBe(201);
+    }
+  }
+});
+
 test("database fallback files follow content visibility and revalidate public caches", async ({ context, page }) => {
   await authenticate(context, "ADMIN");
   const anonymous = await request.newContext({ baseURL: "http://127.0.0.1:3100" });

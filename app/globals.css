@@ -548,6 +548,57 @@ a {
   animation: assistant-dialog-aura 9s ease-in-out infinite;
 }
 
+.timeline-future-glow {
+  isolation: isolate;
+}
+
+.timeline-future-card {
+  border-color: color-mix(in srgb, #7f9572, var(--line-strong) 42%);
+}
+
+.timeline-future-glow::before {
+  position: absolute;
+  z-index: -1;
+  inset: -6px;
+  border-radius: inherit;
+  background:
+    radial-gradient(ellipse at 9% 15%, color-mix(in srgb, #4e6fa9, transparent 34%), transparent 48%),
+    radial-gradient(ellipse at 90% 75%, color-mix(in srgb, #7f9572, transparent 40%), transparent 50%),
+    radial-gradient(ellipse at 72% 4%, color-mix(in srgb, #d5a94e, transparent 55%), transparent 44%);
+  content: "";
+  filter: blur(16px);
+  pointer-events: none;
+  animation: assistant-dialog-aura 9s ease-in-out infinite;
+}
+
+.timeline-future-period {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.65rem;
+}
+
+.timeline-future-planned {
+  border: 1px solid color-mix(in srgb, #7f9572, transparent 42%);
+  border-radius: 9999px;
+  background: color-mix(in srgb, #4e6fa9, transparent 88%);
+  padding: 0.25rem 0.6rem;
+  color: var(--foreground);
+  font-size: 0.68rem;
+  font-weight: 650;
+  letter-spacing: 0.12em;
+  line-height: 1.2;
+  text-transform: uppercase;
+}
+
+.timeline-future-year {
+  color: var(--foreground);
+  font-size: 1.1rem;
+  font-weight: 650;
+  letter-spacing: 0.12em;
+  line-height: 1.4;
+}
+
 .job-fit-generation {
   isolation: isolate;
   background:
@@ -663,7 +714,8 @@ a {
   .job-fit-generation-progress,
   .navigation-progress,
   .assistant-launcher-glow::before,
-  .assistant-dialog-glow::before {
+  .assistant-dialog-glow::before,
+  .timeline-future-glow::before {
     animation: none;
   }
   *,

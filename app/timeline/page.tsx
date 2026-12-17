@@ -7,6 +7,7 @@ import { getCertifications, getPortfolioDocuments, getSiteProfile, getSkills, ge
 import { ContextualEditLink } from "@/components/contextual-edit-link";
 import { InlineProfileText } from "@/components/inline-profile-text";
 import { renderMarkdownToHtml } from "@/lib/markdown";
+import { futureTimelineYear } from "@/lib/timeline-period";
 
 export const metadata: Metadata = {
   title: "Resume and Journey",
@@ -26,6 +27,7 @@ export default async function TimelinePage() {
   const timelineWithHtml = await Promise.all(
     [...timeline].sort((a, b) => b.sortOrder - a.sortOrder).map(async (item) => ({
       ...item,
+      futureYear: futureTimelineYear(item.period),
       descriptionHtml: await renderMarkdownToHtml(item.description ?? "")
     }))
   );
@@ -128,16 +130,23 @@ export default async function TimelinePage() {
           </div>
           <div className="relative space-y-6 before:absolute before:bottom-4 before:left-[0.45rem] before:top-4 before:w-px before:bg-[var(--line-strong)]">
             {timelineWithHtml.map((item) => (
+              <div key={item.title} className={`relative ml-8 ${item.futureYear ? "timeline-future-glow" : ""}`}>
               <article
                 id={`timeline-${item.title.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "")}`}
-                key={item.title}
-                className="surface relative ml-8 scroll-mt-24 rounded-lg p-5 before:absolute before:-left-[2.05rem] before:top-7 before:h-4 before:w-4 before:rounded-full before:border-4 before:border-[var(--background)] before:bg-[var(--accent)]"
+                className={`surface relative scroll-mt-24 rounded-lg p-5 before:absolute before:-left-[2.05rem] before:top-7 before:h-4 before:w-4 before:rounded-full before:border-4 before:border-[var(--background)] before:bg-[var(--accent)] ${item.futureYear ? "timeline-future-card" : ""}`}
               >
                 <div className="flex flex-wrap items-center justify-between gap-3">
                   <div>
-                    <p className="font-mono text-xs uppercase tracking-[0.16em] text-sage-700 dark:text-sage-300">
-                      {item.period}
-                    </p>
+                    {item.futureYear ? (
+                      <div className="timeline-future-period">
+                        <span className="timeline-future-planned">Planned</span>
+                        <time className="timeline-future-year font-mono" dateTime={String(item.futureYear)}>{item.period}</time>
+                      </div>
+                    ) : (
+                      <p className="font-mono text-xs uppercase tracking-[0.16em] text-sage-700 dark:text-sage-300">
+                        {item.period}
+                      </p>
+                    )}
                     <h2 className="mt-2 text-xl font-semibold tracking-[-0.02em]">{item.title}</h2>
                   </div>
                   <span className="rounded-md border hairline px-3 py-1 text-sm text-[var(--muted)]">
@@ -150,6 +159,7 @@ export default async function TimelinePage() {
                   dangerouslySetInnerHTML={{ __html: item.descriptionHtml }}
                 />
               </article>
+              </div>
             ))}
           </div>
         </div>
