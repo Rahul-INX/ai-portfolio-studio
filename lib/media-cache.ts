@@ -2,6 +2,10 @@ export function mediaCacheControl(isPublic: boolean) {
   return isPublic ? "private, max-age=0, must-revalidate" : "private, no-store";
 }
 
+export function mediaCdnCacheControl(isPublicOptimizedImage: boolean) {
+  return isPublicOptimizedImage ? "max-age=60, must-revalidate" : null;
+}
+
 export function mediaEtag(id: string, size: number, variant: string) {
   return `W/"${encodeURIComponent(id)}-${size}-${encodeURIComponent(variant)}"`;
 }
