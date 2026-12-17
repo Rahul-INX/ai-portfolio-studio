@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { portfolioSafetyPrompt, redactPortfolioSource, refinePortfolioText, reviewPortfolioSource } from "./portfolio-safety";
+import { normalizePortfolioText, portfolioSafetyPrompt, redactPortfolioSource, refinePortfolioText, reviewPortfolioSource } from "./portfolio-safety";
 
 function projectDraft() {
   return {
@@ -25,6 +25,26 @@ test("redacts direct identifiers and owner-marked organization terms before an A
   );
   assert.doesNotMatch(result.text, /Acme Labs|jane@example\.com|INC-12345|98765|internal\.example/i);
   assert.match(result.text, /redacted organization detail|redacted email|redacted identifier/i);
+});
+
+test("normalization and redaction preserve Markdown structure", () => {
+  const markdown = "## Retrieval flow\n\n- **Ingest** source documents\n- Review linked evidence";
+  assert.equal(normalizePortfolioText(`  ${markdown}\n\n`), markdown);
+  assert.equal(redactPortfolioSource(markdown).text, markdown);
+});
+
+test("generated Markdown survives safety redaction before it reaches the editor", async () => {
+  const description = "## Evidence retrieval\n\n- Index source documents\n- Show linked evidence for review";
+  const review = await reviewPortfolioSource(
+    { source: "A support workflow with source documents and linked evidence for review.", kind: "project" },
+    async (_prompt, schema) => {
+      const value = { ...projectDraft(), description };
+      return { provider: "GEMINI" as const, model: "test-model", value: schema.parse(value), text: "" };
+    },
+  );
+
+  assert.equal(review.draft.kind, "project");
+  if (review.draft.kind === "project") assert.equal(review.draft.description, description);
 });
 
 test("keeps a generated draft editable but strips an owner-marked company name from the result", async () => {
@@ -227,13 +247,31 @@ test("retries one invalid section with field-path feedback", async () => {
   assert.equal(review.draft.kind, "project");
 });
 
+test("retries a draft when its required tags are empty", async () => {
+  let tagAttempts = 0;
+  const review = await reviewPortfolioSource(
+    { source: "A detailed source description of a support search project and its workflow.", kind: "project" },
+    async (prompt, schema) => {
+      const fields = Object.keys((prompt.jsonSchema as { properties: Record<string, unknown> }).properties);
+      const group = Object.fromEntries(fields.map((field) => [field, projectDraft()[field as keyof ReturnType<typeof projectDraft>]]));
+      if (fields.includes("tags") && tagAttempts++ === 0) group.tags = [];
+      return { provider: "GEMINI" as const, model: "test-model", value: schema.parse(group), text: "" };
+    },
+  );
+
+  assert.equal(tagAttempts, 2);
+  assert.equal(review.draft.tags.length, 2);
+});
+
 test("refines one existing field while preserving its source facts and markdown", async () => {
   const source = "The TypeScript worker processes 24 approved guides. See [the source](https://example.test/docs).";
   const refined = await refinePortfolioText(
-    { label: "Project summary", value: source },
+    { label: "Project description", value: source, context: { kind: "project", field: "description" } },
     async (prompt, schema) => {
       assert.match(prompt.system, /preserve[\s\S]*facts[\s\S]*numbers[\s\S]*links/i);
       assert.match(prompt.system, /concise|scannable/i);
+      assert.match(prompt.system, /headings?|bullets?|Markdown/i);
+      assert.match(prompt.system, /project description/i);
       assert.match(prompt.messages[0].content, /24 approved guides/);
       const value = { text: "A TypeScript worker processes 24 approved guides. [Read the source](https://example.test/docs)." };
       return { provider: "GEMINI" as const, model: "test-model", value: schema.parse(value), text: "" };

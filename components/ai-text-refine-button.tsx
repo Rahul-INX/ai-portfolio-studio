@@ -2,8 +2,9 @@
 
 import { useState } from "react";
 import { Sparkles } from "lucide-react";
+import type { PortfolioTextContext } from "@/lib/portfolio-safety";
 
-export function AiTextRefineButton({ label, value, onRefined, onBusyChange }: { label: string; value: string; onRefined: (value: string) => void; onBusyChange?: (busy: boolean) => void }) {
+export function AiTextRefineButton({ label, value, context, onRefined, onBusyChange }: { label: string; value: string; context?: PortfolioTextContext; onRefined: (value: string) => void; onBusyChange?: (busy: boolean) => void }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
 
@@ -16,6 +17,10 @@ export function AiTextRefineButton({ label, value, onRefined, onBusyChange }: { 
       form.set("mode", "refine");
       form.set("label", label);
       form.set("value", value);
+      if (context) {
+        form.set("contentKind", context.kind);
+        form.set("contentField", context.field);
+      }
       const response = await fetch("/api/admin/portfolio-safety", { method: "POST", body: form });
       const result = await response.json();
       if (!response.ok) throw new Error(result.error ?? "Could not refine this text.");

@@ -3,16 +3,18 @@
 import { useState } from "react";
 import { Check, Pencil, X } from "lucide-react";
 import { AiTextRefineButton } from "@/components/ai-text-refine-button";
+import type { PortfolioTextContext } from "@/lib/portfolio-safety";
 
 type InlineTextEditorProps = {
   label: string;
   value: string;
   multiline?: boolean;
   disabled?: boolean;
+  refineContext?: PortfolioTextContext;
   onSave: (value: string) => Promise<void> | void;
 };
 
-export function InlineTextEditor({ label, value, multiline = false, disabled = false, onSave }: InlineTextEditorProps) {
+export function InlineTextEditor({ label, value, multiline = false, disabled = false, refineContext, onSave }: InlineTextEditorProps) {
   const [open, setOpen] = useState(false);
   const [draft, setDraft] = useState(value);
   const [saving, setSaving] = useState(false);
@@ -58,7 +60,7 @@ export function InlineTextEditor({ label, value, multiline = false, disabled = f
     <div className="rounded-lg border border-[var(--line-strong)] bg-[var(--panel-strong)] p-3 shadow-[var(--shadow-raised)]">
       {multiline ? (
         <>
-        <div className="mb-2 flex justify-end"><AiTextRefineButton label={label} value={draft} onRefined={setDraft} onBusyChange={setRefining} /></div>
+        <div className="mb-2 flex justify-end"><AiTextRefineButton label={label} value={draft} context={refineContext} onRefined={setDraft} onBusyChange={setRefining} /></div>
         <textarea
           value={draft}
           disabled={refining || saving}

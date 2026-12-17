@@ -33,3 +33,14 @@ test("timeline edits invalidate the timeline and AI-readable routes", () => {
     "/llms-full.txt"
   ]);
 });
+
+test("skill edits invalidate every public skill consumer and AI-readable route", () => {
+  assert.deepEqual(affectedContentPaths("skill"), [
+    "/",
+    "/timeline",
+    "/cv",
+    "/job-fit",
+    "/llms.txt",
+    "/llms-full.txt"
+  ]);
+});

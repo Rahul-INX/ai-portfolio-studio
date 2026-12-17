@@ -14,7 +14,6 @@ import {
   getPortfolioDocuments,
   getProjects,
   getSiteProfile,
-  getSkills,
   getTimeline
 } from "@/lib/content";
 
@@ -27,6 +26,7 @@ export default async function NewProjectPage({ searchParams }: { searchParams: P
   if (!(await getAdminSession())) redirect("/admin/login");
   const { kind, record } = await searchParams;
   if (kind === "timeline") redirect(`/admin/journey?record=${encodeURIComponent(record ?? "new")}`);
+  if (kind === "skill") redirect(`/admin/skills?record=${encodeURIComponent(record ?? "new")}`);
   // Fetch sequentially to avoid exhausting Neon's connection pool
   const profile = await getSiteProfile();
   const projects = await getProjects(true);
@@ -34,7 +34,6 @@ export default async function NewProjectPage({ searchParams }: { searchParams: P
   const experiments = await getExperiments(true);
   const blogs = await getBlogs(true);
   const dashboards = await getDashboards(true);
-  const skills = await getSkills();
   const certifications = await getCertifications();
   const achievements = await getAchievements(true);
   const timeline = await getTimeline();
@@ -53,7 +52,7 @@ export default async function NewProjectPage({ searchParams }: { searchParams: P
           Use live-page editing for common changes. This studio remains available for blogs, structured records, uploads, bulk work, and recovery.
         </p>
         <ContentStudioForm
-          data={{ profile, projects, caseStudies, experiments, blogs, dashboards, skills, certifications, achievements, timeline, documents }}
+          data={{ profile, projects, caseStudies, experiments, blogs, dashboards, certifications, achievements, timeline, documents }}
         />
       </section>
     </SiteShell>

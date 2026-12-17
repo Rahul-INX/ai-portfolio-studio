@@ -22,7 +22,6 @@ import type {
   SafeExperiment,
   SafeProject,
   SiteProfile,
-  SkillSignal,
   TimelineItem
 } from "@/lib/types";
 
@@ -33,7 +32,6 @@ type EditableKind =
   | "experiment"
   | "blog"
   | "dashboard"
-  | "skill"
   | "certification"
   | "achievement"
   | "timeline"
@@ -56,7 +54,6 @@ type StudioData = {
   experiments: SafeExperiment[];
   blogs: SafeBlog[];
   dashboards: SafeDashboard[];
-  skills: SkillSignal[];
   certifications: CertificationSignal[];
   achievements: AchievementSignal[];
   timeline: TimelineItem[];
@@ -70,7 +67,6 @@ const kindLabels: Record<EditableKind, string> = {
   experiment: "Experiment",
   blog: "Blog",
   dashboard: "Dashboard",
-  skill: "Skill",
   certification: "Certification",
   achievement: "Achievement",
   timeline: "Timeline Event",
@@ -208,7 +204,6 @@ const textFields: Record<EditableKind, string[]> = {
   experiment: ["summary", "hypothesis", "method", "findings", "nextStep", "metricsJson", "imageUrl"],
   blog: ["excerpt", "content", "seoTitle", "seoSummary", "imageUrl"],
   dashboard: ["summary", "embedUrl", "imageUrl"],
-  skill: ["category", "level", "weight"],
   certification: ["issuer", "issuedAt", "url"],
   achievement: ["issuer", "category", "summary", "awardedAt", "proofUrl", "imageUrl", "imageRatio", "highlighted", "sortOrder"],
   timeline: ["period", "description", "signal", "sortOrder"],
@@ -414,7 +409,6 @@ export function ContentStudioForm({ data }: { data: StudioData }) {
       experiment: data.experiments.map((item) => ({ ...item, kind: "experiment" })),
       blog: data.blogs.map((item) => ({ ...item, kind: "blog" })),
       dashboard: data.dashboards.map((item) => ({ ...item, kind: "dashboard" })),
-      skill: data.skills.map((item) => ({ ...item, kind: "skill", title: item.name })),
       certification: data.certifications.map((item) => ({ ...item, kind: "certification" })),
       achievement: data.achievements.map((item) => ({ ...item, kind: "achievement" })),
       timeline: data.timeline.map((item) => ({ ...item, kind: "timeline" })),
@@ -665,16 +659,7 @@ export function ContentStudioForm({ data }: { data: StudioData }) {
                   }
                 : kind === "dashboard"
                   ? { ...common, summary: fieldValues.summary, embedUrl: fieldValues.embedUrl, imageUrl: fieldValues.imageUrl }
-                  : kind === "skill"
-                    ? {
-                        kind,
-                        id: selected?.id,
-                        name: title,
-                        category: fieldValues.category,
-                        level: Number(fieldValues.level || 1),
-                        weight: Number(fieldValues.weight || 1)
-                      }
-                      : kind === "certification"
+                  : kind === "certification"
                         ? {
                             kind,
                             id: selected?.id,
@@ -816,7 +801,7 @@ export function ContentStudioForm({ data }: { data: StudioData }) {
               className="mt-2 h-11 w-full rounded-md border hairline bg-[var(--panel-strong)] px-3 outline-none focus:border-cobalt-500"
             />
           </label>
-          {!["skill", "certification", "achievement", "timeline", "document"].includes(kind) ? (
+          {!["certification", "achievement", "timeline", "document"].includes(kind) ? (
             <label>
               <span className="text-sm font-medium">Slug</span>
               <input
@@ -974,15 +959,6 @@ export function ContentStudioForm({ data }: { data: StudioData }) {
           ) : ["level", "weight", "sortOrder"].includes(field) ? (
             <label key={field}>
               <span className="text-sm font-medium">{labelFor(field)}</span>
-              {field === "weight" && kind === "skill" ? (
-                <span className="mt-1 block text-xs leading-5 text-[var(--muted)]">
-                  Used by the Job Fit AI (1-10) to know how core this skill is to your identity. Higher weight = prioritized in evaluation.
-                </span>
-              ) : field === "level" && kind === "skill" ? (
-                <span className="mt-1 block text-xs leading-5 text-[var(--muted)]">
-                  Controls the visual width of the blue progress bar on the public timeline page (0-100).
-                </span>
-              ) : null}
               <input
                 type="number"
                 min={field === "sortOrder" ? 0 : 1}
@@ -1087,6 +1063,7 @@ export function ContentStudioForm({ data }: { data: StudioData }) {
               label={labelFor(field)}
               value={fieldValues[field] ?? ""}
               onChange={(v) => setFieldValues((current) => ({ ...current, [field]: v }))}
+              refineContext={{ kind, field }}
               required={!["embedUrl", "imageUrl", "url", "issuedAt"].includes(field)}
             />
           </div>
@@ -1116,7 +1093,7 @@ export function ContentStudioForm({ data }: { data: StudioData }) {
         </label>
       ) : null}
 
-      {!["site-profile", "skill", "certification", "achievement", "timeline", "document"].includes(kind) ? (
+      {!["site-profile", "certification", "achievement", "timeline", "document"].includes(kind) ? (
         <label>
           <span className="text-sm font-medium">Tags, comma separated</span>
           <input

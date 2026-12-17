@@ -238,7 +238,7 @@ export function AdminJourneyEditor({ initialItems, initialSelectedId, initialCre
               </label>
 
               <div className="mt-5">
-                <MarkdownEditor label="Description" value={selected.description} onChange={(value) => updateSelected("description", value)} required minRows={6} placeholder="Describe this role, project, or milestone…" />
+                <MarkdownEditor label="Description" value={selected.description} onChange={(value) => updateSelected("description", value)} refineContext={{ kind: "timeline", field: "description" }} required minRows={6} placeholder="Describe this role, project, or milestone…" />
               </div>
 
               <section aria-labelledby="journey-preview-heading" className="mt-7 border-t hairline pt-5">

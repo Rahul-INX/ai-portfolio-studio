@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { Activity, Award, FileDown, FileText, FlaskConical, LayoutDashboard, PenTool, Route, Workflow } from "lucide-react";
+import { Activity, Award, BrainCircuit, FileDown, FileText, FlaskConical, LayoutDashboard, PenTool, Route, Workflow } from "lucide-react";
 import { AdminLogoutButton } from "@/components/admin-logout-button";
 import { AiProviderSettings } from "@/components/ai-provider-settings";
 import { ContentHealthPanel } from "@/components/content-health-panel";
@@ -27,6 +27,7 @@ const modules = [
   { label: "Dashboards", icon: LayoutDashboard, detail: "Power BI, Streamlit, analytics galleries", kind: "dashboard" },
   { label: "Achievements", icon: Award, detail: "Awards, leadership signals, proof links, images", kind: "achievement" },
   { label: "Journey", icon: Route, detail: "Career timeline, future plans, and public order", kind: "timeline" },
+  { label: "Skills", icon: BrainCircuit, detail: "Categories, proficiency signals, and AI priority", kind: "skill" },
   { label: "Documents", icon: FileDown, detail: "Resume and CV downloads", kind: "document", record: "RESUME" }
 ];
 
@@ -93,7 +94,7 @@ export default async function AdminPage() {
           </summary>
           <div className="grid gap-3 border-t hairline p-5 sm:grid-cols-2 xl:grid-cols-4">
             {modules.map((module) => (
-              <Link key={module.label} href={module.kind === "timeline" ? "/admin/journey" : `/admin/new-project?kind=${module.kind}&record=${module.record ?? "new"}`} className="rounded-lg border hairline bg-[var(--panel)] p-4 transition hover:border-[var(--accent)]">
+              <Link key={module.label} href={module.kind === "timeline" ? "/admin/journey" : module.kind === "skill" ? "/admin/skills" : `/admin/new-project?kind=${module.kind}&record=${module.record ?? "new"}`} className="rounded-lg border hairline bg-[var(--panel)] p-4 transition hover:border-[var(--accent)]">
                 <module.icon aria-hidden className="h-5 w-5 text-cobalt-500" />
                 <h3 className="mt-3 text-base font-semibold">{module.label}</h3>
                 <p className="mt-2 text-sm leading-6 text-[var(--muted)]">{module.detail}</p>

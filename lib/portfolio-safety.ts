@@ -15,7 +15,7 @@ const architectureSchema = z.object({
 });
 const commonResponseShape = {
   title: z.string().trim().min(4).max(100),
-  tags: z.array(tagSchema),
+  tags: z.array(tagSchema).min(1).max(20),
   reviewNotes: z.array(noteSchema),
 };
 
@@ -61,7 +61,6 @@ const portfolioDraftResponseSchemas = {
 } satisfies Record<PortfolioReviewKind, z.ZodTypeAny>;
 
 const finalCommonShape = {
-  tags: z.array(tagSchema).min(1).max(5),
   reviewNotes: z.array(noteSchema).max(5),
 };
 
@@ -84,6 +83,8 @@ const portfolioDraftSchemas = {
 
 export type PortfolioSafetyFinding = { type: "redacted" | "review"; label: string };
 export type PortfolioDraft = { [K in PortfolioReviewKind]: z.infer<(typeof portfolioDraftSchemas)[K]> }[PortfolioReviewKind];
+export type PortfolioTextKind = PortfolioReviewKind | "site-profile" | "timeline" | "skill" | "certification" | "achievement" | "document";
+export type PortfolioTextContext = { kind: PortfolioTextKind; field: string };
 type PortfolioGenerator = (
   prompt: ProviderPrompt,
   schema: { parse(value: unknown): unknown },
@@ -96,8 +97,8 @@ const replacements: Array<{ label: string; expression: RegExp; replacement: stri
   { label: "ticket or account identifier", expression: /\b(?:ticket|case|account|customer|client)[ _:#-]*[A-Z0-9-]{4,}\b/gi, replacement: "[redacted identifier]" },
 ];
 
-function normalize(value: string) {
-  return value.replace(/\u0000/g, " ").replace(/\s+/g, " ").trim();
+export function normalizePortfolioText(value: string) {
+  return value.replace(/\u0000/g, " ").replace(/\r\n?/g, "\n").replace(/[\t ]+\n/g, "\n").replace(/\n{3,}/g, "\n\n").trim();
 }
 
 function unique(values: string[]) {
@@ -105,7 +106,7 @@ function unique(values: string[]) {
 }
 
 export function redactPortfolioSource(source: string, restrictedTerms: string[] = []) {
-  let value = normalize(source);
+  let value = normalizePortfolioText(source);
   const findings: PortfolioSafetyFinding[] = [];
   for (const replacement of replacements) {
     if (replacement.expression.test(value)) {
@@ -203,6 +204,7 @@ Rules:
 - Do not fabricate results, scale, team size, ownership, production status, dates, URLs, metrics, risks, controls, or tools.
 - Preserve uncertainty. If a required field cannot be supported, write a clear draft for owner completion and add a specific review note; do not turn an unknown into a claim.
 - Return 1–5 tags that are broadly public technical topics, not organization or product names.
+- Preserve Markdown line breaks from the source. For long narrative fields, make copy easy to scan with short paragraphs, descriptive level-two headings when a field contains multiple topics or stages, bullet lists for parallel items or steps, and bold for only a few useful phrases. Do not force Markdown into short summaries, labels, metrics, or other compact fields; never add decoration that changes meaning.
 - ` + sectionInstructions[kind] + `
 - reviewNotes must identify concrete source gaps and claims the owner should verify before publishing.
 - Return only JSON matching the requested schema. This is a draft for owner review, never a confidentiality certification.`;
@@ -251,11 +253,42 @@ export async function reviewPortfolioSource(
   };
 }
 
-export async function refinePortfolioText(input: { label: string; value: string }, run: PortfolioGenerator = runJsonWithFallback) {
+const refinementInstructions: Record<string, string> = {
+  "project.subtitle": "Keep this as one plain-text sentence naming the product and audience. Do not use headings, bullets, or bold text.",
+  "project.summary": "Keep this as a compact discovery-card paragraph. Use at most one bold phrase; do not add headings or lists.",
+  "project.description": "Structure multi-part project copy with short paragraphs, useful level-two headings, and bullets for parallel capabilities or implementation steps. Bold only a few key phrases. Do not repeat the summary or invent sections without source facts.",
+  "project.businessImpact": "Lead with the source-supported outcome. Use a short paragraph or a small bullet list when there are distinct outcomes; keep every number and qualification exact.",
+  "case-study.summary": "Keep this as a short story preview in one paragraph, without headings or bullets.",
+  "case-study.problem": "State the user's problem directly in one or two short paragraphs. Do not solve or restate it as the approach.",
+  "case-study.context": "Explain only the source-supported setting and constraints in concise prose. Use bullets only for multiple distinct constraints.",
+  "case-study.approach": "Describe the work in an ordered, scannable sequence. Use headings or bullets for distinct stages; bold only a few meaningful terms.",
+  "case-study.businessValue": "State only the supported result or value. Prefer a concise paragraph; use bullets only for separate outcomes.",
+  "experiment.summary": "Keep this as a compact experiment preview in one paragraph.",
+  "experiment.hypothesis": "State the testable hypothesis in one direct sentence. Do not add headings or claims about results.",
+  "experiment.method": "Present the method as a short ordered sequence or bullets when it contains multiple steps. Keep tools and procedures source-grounded.",
+  "experiment.findings": "Separate observed findings from interpretation. Use bullets for distinct observations and preserve uncertainty.",
+  "experiment.nextStep": "Keep this to an explicit follow-up or clearly labeled recommendation; do not imply that planned work is complete.",
+  "blog.excerpt": "Keep this as a plain-text article preview. Do not add headings, Markdown emphasis, or information not covered by the article.",
+  "blog.content": "Format as a readable Markdown article with descriptive level-two headings, short paragraphs, and lists where they help scanning. Bold a few useful phrases, not whole sentences. Preserve every source fact and avoid generic filler.",
+  "blog.seoTitle": "Keep this as a concise plain-text search title. Do not use Markdown.",
+  "blog.seoSummary": "Keep this as a clear plain-text search description with no Markdown or new claims.",
+  "dashboard.summary": "Keep this as a concise plain-text explanation of what the dashboard represents. Do not invent data sources, update cadence, or findings.",
+  "timeline.description": "Make the milestone description easy to scan with short paragraphs and bullets for distinct responsibilities or outcomes. Use bold sparingly and preserve dates and uncertainty.",
+  "achievement.summary": "Use concise proof-focused prose. Use a short list only when there are distinct documented outcomes; do not add credentials or claims.",
+  "site-profile.heroSummary": "Keep this recruiter-facing profile summary concise and readable in its single-column display. Use short prose, not headings or lists.",
+  "site-profile.explorerDescription": "Keep this as a short plain-text introduction to the work index. Do not use headings or lists.",
+  "site-profile.homeSystemsDescription": "Keep this to one or two concise plain-text sentences suitable for the homepage section.",
+  "site-profile.timelineDescription": "Keep this as a concise plain-text introduction to career milestones.",
+  "site-profile.jobFitDescription": "Keep this as a concise plain-text explanation of the Job Fit workflow and its limits.",
+};
+
+export async function refinePortfolioText(input: { label: string; value: string; context?: PortfolioTextContext }, run: PortfolioGenerator = runJsonWithFallback) {
   const schema = z.object({ text: z.string().trim().min(1).max(12_000) });
+  const fieldContext = input.context ? `${input.context.kind}.${input.context.field}` : "";
+  const formatInstruction = refinementInstructions[fieldContext] ?? "Keep the original content type and formatting appropriate to the field. Preserve existing Markdown; do not force headings or lists into short text.";
   const prompt: ProviderPrompt = {
-    system: "Improve the supplied portfolio text so it is engaging, concise, easy to scan, and useful to site visitors. Preserve facts, numbers, links, named tools, uncertainty, and Markdown structure. Do not add claims or remove important meaning. Return only JSON matching the schema.",
-    messages: [{ role: "user", content: `Refine the ${input.label} text while preserving its facts:\n\n${input.value}` }],
+    system: `Improve the supplied portfolio text so it is engaging, concise, easy to scan, and useful to site visitors. Preserve facts, numbers, links, named tools, uncertainty, and Markdown structure. Do not add claims or remove important meaning. For ${(fieldContext || input.label).replace(/\./g, " ")}: ${formatInstruction} Return only JSON matching the schema.`,
+    messages: [{ role: "user", content: `Refine the ${input.label} text while preserving its facts${fieldContext ? ` (${fieldContext})` : ""}:\n\n${input.value}` }],
     temperature: 0.2,
     jsonSchema: z.toJSONSchema(schema),
     timeoutMs: 30_000,
