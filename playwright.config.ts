@@ -1,4 +1,14 @@
 import { defineConfig, devices } from "@playwright/test";
+import { existsSync, readFileSync } from "node:fs";
+import { parseEnv } from "node:util";
+import { createPlaywrightServerEnv } from "./lib/playwright-env";
+
+const readEnvFile = (path: string) => existsSync(path) ? parseEnv(readFileSync(path, "utf8")) : {};
+const serverEnv = createPlaywrightServerEnv({
+  inheritedEnv: process.env,
+  localEnv: readEnvFile(".env.local"),
+  productionEnv: readEnvFile(".env.production.local"),
+});
 
 export default defineConfig({
   testDir: "./tests",
@@ -16,11 +26,7 @@ export default defineConfig({
     url: "http://127.0.0.1:3100",
     reuseExistingServer: false,
     timeout: 60_000,
-    env: {
-      NEXTAUTH_URL: "http://127.0.0.1:3100",
-      NEXTAUTH_SECRET: "playwright-local-verification-secret",
-      GEMINI_API_KEY: ""
-    }
+    env: serverEnv
   },
   projects: [
     {
