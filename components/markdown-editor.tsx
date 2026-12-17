@@ -30,6 +30,7 @@ import {
 } from "lucide-react";
 import { slugifySection } from "@/lib/citations";
 import { uploadPortfolioMedia } from "@/lib/media-upload";
+import { AiTextRefineButton } from "@/components/ai-text-refine-button";
 
 /* ─── Types ───────────────────────────────────────────────────────── */
 
@@ -278,6 +279,7 @@ export function MarkdownEditor({
 }: MarkdownEditorProps) {
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const [viewMode, setViewMode] = useState<ViewMode>("split");
+  const [refining, setRefining] = useState(false);
   const [previewHtml, setPreviewHtml] = useState("");
   const [isRendering, setIsRendering] = useState(false);
   const [isDragOver, setIsDragOver] = useState(false);
@@ -456,9 +458,10 @@ export function MarkdownEditor({
   return (
     <div className="markdown-editor">
       {label && (
-        <span className="text-sm font-medium">
+        <span className="flex items-center justify-between gap-3 text-sm font-medium">
           {label}
           {required && <span className="text-red-500 ml-1">*</span>}
+          <AiTextRefineButton label={label} value={value} onRefined={onChange} onBusyChange={setRefining} />
         </span>
       )}
 
@@ -479,6 +482,7 @@ export function MarkdownEditor({
                 const ta = textareaRef.current;
                 if (ta) item.action(ta, value, onChange);
               }}
+              disabled={refining}
               className="md-toolbar-btn"
             >
               <item.icon className="h-4 w-4" />
@@ -492,6 +496,7 @@ export function MarkdownEditor({
             title="Edit"
             aria-label="Edit markdown"
             onClick={() => setViewMode("edit")}
+            disabled={refining}
             className={`md-toolbar-btn ${viewMode === "edit" ? "md-toolbar-btn-active" : ""}`}
           >
             <Pencil className="h-3.5 w-3.5" />
@@ -501,6 +506,7 @@ export function MarkdownEditor({
             title="Split view"
             aria-label="Use split editor and preview"
             onClick={() => setViewMode("split")}
+            disabled={refining}
             className={`md-toolbar-btn ${viewMode === "split" ? "md-toolbar-btn-active" : ""}`}
           >
             <Columns2 className="h-3.5 w-3.5" />
@@ -510,6 +516,7 @@ export function MarkdownEditor({
             title="Preview"
             aria-label="Preview markdown"
             onClick={() => setViewMode("preview")}
+            disabled={refining}
             className={`md-toolbar-btn ${viewMode === "preview" ? "md-toolbar-btn-active" : ""}`}
           >
             <Eye className="h-3.5 w-3.5" />
@@ -526,6 +533,7 @@ export function MarkdownEditor({
             <textarea
               ref={textareaRef}
               value={value}
+              disabled={refining}
               onChange={handleChange}
               onKeyDown={handleKeyDown}
               onPaste={handlePaste}

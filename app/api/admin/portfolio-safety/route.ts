@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { getServerSession } from "next-auth";
 import { ZodError } from "zod";
 import { authOptions, isAdminSession } from "@/lib/auth";
-import { portfolioReviewKinds, reviewPortfolioSource, type PortfolioReviewKind } from "@/lib/portfolio-safety";
+import { portfolioReviewKinds, refinePortfolioText, reviewPortfolioSource, type PortfolioReviewKind } from "@/lib/portfolio-safety";
 
 export const runtime = "nodejs";
 
@@ -44,6 +44,14 @@ export async function POST(request: Request) {
 
   try {
     const formData = await request.formData();
+    if (formData.get("mode") === "refine") {
+      const rawLabel = formData.get("label");
+      const rawValue = formData.get("value");
+      const label = (typeof rawLabel === "string" ? rawLabel : "Text").slice(0, 100);
+      const value = typeof rawValue === "string" ? rawValue : "";
+      if (!value.trim() || value.length > 12_000) return NextResponse.json({ error: "Text must be between 1 and 12,000 characters." }, { status: 400 });
+      return NextResponse.json(await refinePortfolioText({ label, value }));
+    }
     const kind = String(formData.get("kind") ?? "");
     if (!portfolioReviewKinds.includes(kind as PortfolioReviewKind)) {
       return NextResponse.json({ error: "Choose a portfolio content type before reviewing." }, { status: 400 });

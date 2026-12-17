@@ -1,4 +1,4 @@
-import { z } from "zod";
+import { z, ZodError } from "zod";
 import { runJsonWithFallback, type ProviderPrompt } from "@/lib/ai-providers";
 
 export const portfolioReviewKinds = ["project", "case-study", "experiment", "blog", "dashboard"] as const;
@@ -22,7 +22,6 @@ const commonResponseShape = {
 const portfolioDraftResponseSchemas = {
   project: z.object({
     ...commonResponseShape,
-    kind: z.literal("project"),
     subtitle: z.string().trim().min(10).max(180),
     summary: z.string().trim().min(20).max(700),
     description: z.string().trim().min(20).max(3_000),
@@ -33,7 +32,6 @@ const portfolioDraftResponseSchemas = {
   }),
   "case-study": z.object({
     ...commonResponseShape,
-    kind: z.literal("case-study"),
     summary: z.string().trim().min(20).max(700),
     problem: z.string().trim().min(10).max(1_200),
     context: z.string().trim().min(10).max(1_200),
@@ -42,7 +40,6 @@ const portfolioDraftResponseSchemas = {
   }),
   experiment: z.object({
     ...commonResponseShape,
-    kind: z.literal("experiment"),
     summary: z.string().trim().min(20).max(700),
     hypothesis: z.string().trim().min(10).max(1_000),
     method: z.string().trim().min(10).max(1_500),
@@ -52,7 +49,6 @@ const portfolioDraftResponseSchemas = {
   }),
   blog: z.object({
     ...commonResponseShape,
-    kind: z.literal("blog"),
     excerpt: z.string().trim().min(20).max(400),
     content: z.string().trim().min(20).max(5_000),
     seoTitle: z.string().trim().min(8).max(120),
@@ -60,7 +56,6 @@ const portfolioDraftResponseSchemas = {
   }),
   dashboard: z.object({
     ...commonResponseShape,
-    kind: z.literal("dashboard"),
     summary: z.string().trim().min(20).max(700),
   }),
 } satisfies Record<PortfolioReviewKind, z.ZodTypeAny>;
@@ -71,7 +66,7 @@ const finalCommonShape = {
 };
 
 const portfolioDraftSchemas = {
-  project: portfolioDraftResponseSchemas.project.extend({
+  project: portfolioDraftResponseSchemas.project.extend({ kind: z.literal("project"),
     ...finalCommonShape,
     techStack: z.array(shortText(60)).max(12),
     metrics: z.array(metricSchema).max(5),
@@ -81,10 +76,10 @@ const portfolioDraftSchemas = {
       riskControls: z.array(shortText(240)).max(8),
     }),
   }),
-  "case-study": portfolioDraftResponseSchemas["case-study"].extend(finalCommonShape),
-  experiment: portfolioDraftResponseSchemas.experiment.extend({ ...finalCommonShape, metrics: z.array(metricSchema).max(5) }),
-  blog: portfolioDraftResponseSchemas.blog.extend(finalCommonShape),
-  dashboard: portfolioDraftResponseSchemas.dashboard.extend(finalCommonShape),
+  "case-study": portfolioDraftResponseSchemas["case-study"].extend({ ...finalCommonShape, kind: z.literal("case-study") }),
+  experiment: portfolioDraftResponseSchemas.experiment.extend({ ...finalCommonShape, kind: z.literal("experiment"), metrics: z.array(metricSchema).max(5) }),
+  blog: portfolioDraftResponseSchemas.blog.extend({ ...finalCommonShape, kind: z.literal("blog") }),
+  dashboard: portfolioDraftResponseSchemas.dashboard.extend({ ...finalCommonShape, kind: z.literal("dashboard") }),
 } satisfies Record<PortfolioReviewKind, z.ZodTypeAny>;
 
 export type PortfolioSafetyFinding = { type: "redacted" | "review"; label: string };
@@ -154,10 +149,9 @@ function uniqueMetrics(metrics: z.infer<typeof metricSchema>[]) {
 
 function normalizedDraft(kind: PortfolioReviewKind, value: unknown, restrictedTerms: string[]): PortfolioDraft {
   if (!value || typeof value !== "object" || Array.isArray(value)) throw new Error("Generated draft must be a structured object.");
-  const clean = sanitizeGeneratedValue(value, restrictedTerms) as Record<string, unknown>;
+  const clean: Record<string, unknown> = { ...(sanitizeGeneratedValue(value, restrictedTerms) as Record<string, unknown>), kind };
   const tags = unique(clean.tags as string[]).slice(0, 5);
   const reviewNotes = unique(clean.reviewNotes as string[]).slice(0, 5);
-  if (clean.kind !== kind) throw new Error(`Generated content type did not match the selected editor (${String(clean.kind)} != ${kind}).`);
 
   switch (kind) {
     case "project": {
@@ -219,25 +213,59 @@ export async function reviewPortfolioSource(
   run: PortfolioGenerator = runJsonWithFallback,
 ) {
   const redacted = redactPortfolioSource(input.source, input.restrictedTerms);
-  const prompt: ProviderPrompt = {
-    system: portfolioSafetyPrompt(input.kind),
-    messages: [{ role: "user", content: `Create a public-safe ${input.kind} draft from this redacted source:\n\n${redacted.text}` }],
-    temperature: 0.1,
-    jsonSchema: z.toJSONSchema(portfolioDraftResponseSchemas[input.kind]),
-    timeoutMs: 30_000,
-    enforceQuota: true,
-  };
-  const result = await run(prompt, portfolioDraftResponseSchemas[input.kind]);
-  const draft = normalizedDraft(input.kind, result.value, input.restrictedTerms ?? []);
-  const outputFindings = redactPortfolioSource(JSON.stringify(result.value), input.restrictedTerms).findings;
+  const fullSchema = portfolioDraftResponseSchemas[input.kind] as z.ZodObject<z.ZodRawShape>;
+  const fields = Object.keys(fullSchema.shape).filter((field) => field !== "tags" && field !== "reviewNotes");
+  const narrativeFields = fields.filter((field) => ["title", "subtitle", "summary", "description", "problem", "context", "excerpt", "content", "hypothesis", "method"].includes(field));
+  const groups = [narrativeFields, [...fields.filter((field) => !narrativeFields.includes(field)), "tags", "reviewNotes"]];
+  const results = await Promise.all(groups.map(async (group) => {
+    const schema = fullSchema.pick(Object.fromEntries(group.map((field) => [field, true])) as Record<string, true>);
+    const prompt: ProviderPrompt = {
+      system: portfolioSafetyPrompt(input.kind),
+      messages: [{ role: "user", content: `Create only these fields: ${group.join(", ")}.\n\nCreate a public-safe ${input.kind} draft from this redacted source:\n\n${redacted.text}` }],
+      temperature: 0.1,
+      jsonSchema: z.toJSONSchema(schema),
+      timeoutMs: 30_000,
+      enforceQuota: true,
+    };
+    for (let attempt = 0; ; attempt += 1) {
+      try { return await run(prompt, schema); }
+      catch (error) {
+        if (attempt > 0 || (!(error instanceof ZodError) && !(error instanceof SyntaxError))) throw error;
+        const issues = error instanceof ZodError ? error.issues.map((issue) => `${issue.path.join(".") || "response"}: ${issue.code}`).join(", ") : "response: invalid_json";
+        prompt.messages.push({ role: "user", content: `Your previous response failed validation (${issues}). Return valid JSON for the requested fields only.` });
+      }
+    }
+  }));
+  const value = Object.assign({}, ...results.map((result) => result.value as object));
+  const draft = normalizedDraft(input.kind, value, input.restrictedTerms ?? []);
+  const outputFindings = redactPortfolioSource(JSON.stringify(value), input.restrictedTerms).findings;
   return {
     draft,
-    provider: result.provider,
-    model: result.model,
+    provider: results[0].provider,
+    model: [...new Set(results.map((result) => result.model))].join(", "),
     findings: unique([...redacted.findings, ...outputFindings].map((finding) => `${finding.type}:${finding.label}`)).map((entry) => {
       const [type, label] = entry.split(":", 2);
       return { type: type as PortfolioSafetyFinding["type"], label };
     }),
     requiresOwnerReview: true,
   };
+}
+
+export async function refinePortfolioText(input: { label: string; value: string }, run: PortfolioGenerator = runJsonWithFallback) {
+  const schema = z.object({ text: z.string().trim().min(1).max(12_000) });
+  const prompt: ProviderPrompt = {
+    system: "Improve the supplied portfolio text so it is engaging, concise, easy to scan, and useful to site visitors. Preserve facts, numbers, links, named tools, uncertainty, and Markdown structure. Do not add claims or remove important meaning. Return only JSON matching the schema.",
+    messages: [{ role: "user", content: `Refine the ${input.label} text while preserving its facts:\n\n${input.value}` }],
+    temperature: 0.2,
+    jsonSchema: z.toJSONSchema(schema),
+    timeoutMs: 30_000,
+    enforceQuota: true,
+  };
+  for (let attempt = 0; ; attempt += 1) {
+    try { return (await run(prompt, schema)).value as { text: string }; }
+    catch (error) {
+      if (attempt > 0 || (!(error instanceof ZodError) && !(error instanceof SyntaxError))) throw error;
+      prompt.messages.push({ role: "user", content: "The previous response failed schema validation. Return valid JSON with a nonempty text field." });
+    }
+  }
 }

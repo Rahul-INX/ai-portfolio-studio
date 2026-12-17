@@ -193,6 +193,37 @@ test("an admin can create and manually apply a publish-safety draft without savi
   await expect(page.getByText("Safety-reviewed draft applied.")).toBeVisible();
 });
 
+test("an admin can refine existing Markdown text without auto-saving it", async ({ context, page }) => {
+  await authenticate(context, "ADMIN");
+  let contentWrites = 0;
+  await page.route("**/api/admin/portfolio-safety", async (route) => {
+    await route.fulfill({ contentType: "application/json", body: JSON.stringify({ text: "A clearer, concise summary with the original facts preserved." }) });
+  });
+  await page.route("**/api/content", async (route) => {
+    if (route.request().method() === "POST") contentWrites += 1;
+    await route.continue();
+  });
+  await page.goto("/admin/new-project?kind=project&record=new");
+  const summary = page.locator(".markdown-editor textarea").first();
+  await summary.fill("Built a retrieval workflow that surfaces useful prior resolutions for support teams.");
+  await page.getByRole("button", { name: "Refine Summary with AI" }).click();
+  await expect(summary).toHaveValue("A clearer, concise summary with the original facts preserved.");
+  await expect(page.getByRole("button", { name: "Save editable content" })).toBeVisible();
+  expect(contentWrites).toBe(0);
+});
+
+test("an admin can refine blog article text in place", async ({ context, page }) => {
+  await authenticate(context, "ADMIN");
+  await page.route("**/api/admin/portfolio-safety", async (route) => {
+    await route.fulfill({ contentType: "application/json", body: JSON.stringify({ text: "A concise blog section with the original Markdown structure." }) });
+  });
+  await page.goto("/admin/new-project?kind=blog&record=new");
+  const article = page.locator(".markdown-editor textarea").first();
+  await article.fill("## A heading\n\nA paragraph that explains the original point.");
+  await page.getByRole("button", { name: "Refine Content with AI" }).click();
+  await expect(article).toHaveValue("A concise blog section with the original Markdown structure.");
+});
+
 test("an admin sees and can retry the disabled generating state", async ({ context, page }) => {
   await authenticate(context, "ADMIN");
   let release!: () => void;
