@@ -16,6 +16,27 @@ async function publicIdentity(page: import("@playwright/test").Page) {
 }
 
 test.describe("portfolio platform", () => {
+  test("legacy resume matcher links permanently redirect to the current project", async ({ page }) => {
+    const response = await page.request.get("/project/dynamic-resume-matcher", { maxRedirects: 0 });
+    expect(response.status()).toBe(308);
+    expect(response.headers().location).toBe("/project/ai-resume-matcher-platform");
+  });
+
+  test("dashboard without a published preview uses a compact honest state", async ({ page }) => {
+    await page.goto("/dashboard/retrieval-drift-monitor");
+    await expect(page.getByText("No dashboard preview is published yet.")).toBeVisible();
+    await expect(page.getByText("Interactive embed ready")).toHaveCount(0);
+  });
+
+  test("public Journey shows the newest milestone before older entries", async ({ page }) => {
+    await page.goto("/timeline");
+    const newest = await page.getByText("Senior AI Product Thinking", { exact: true }).boundingBox();
+    const older = await page.getByText("Applied AI/ML Projects", { exact: true }).boundingBox();
+    expect(newest).not.toBeNull();
+    expect(older).not.toBeNull();
+    expect(newest!.y).toBeLessThan(older!.y);
+  });
+
   test("home renders premium product shell without layout overflow", async ({ page }) => {
     await page.goto("/");
     await expect(page.locator("h1")).toBeVisible();
@@ -305,7 +326,7 @@ test.describe("portfolio platform", () => {
     const response = await page.request.post("/api/assistant", {
       data: {
         message: "give me his resume download link",
-        path: "/project/dynamic-resume-matcher",
+        path: "/project/ai-resume-matcher-platform",
         history: [],
         sessionId: randomUUID()
       }

@@ -95,8 +95,8 @@ const skillSchema = z.object({
   kind: z.literal("skill"),
   name: z.string().min(2),
   category: z.string().min(2),
-  level: z.number().int().min(1).max(100),
-  weight: z.number().int().min(1).max(10).default(1)
+  level: z.number().int().min(1).max(100).nullable(),
+  weight: z.number().int().min(1).max(10).nullable().default(1)
 });
 
 const certificationSchema = z.object({

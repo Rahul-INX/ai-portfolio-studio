@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { AlertTriangle, CheckCircle2 } from "lucide-react";
+import { AlertTriangle, CheckCircle2, ChevronDown } from "lucide-react";
 import type { ContentHealthIssue } from "@/lib/content-health";
 
 const labels: Record<ContentHealthIssue["kind"], string> = {
@@ -15,7 +15,7 @@ const labels: Record<ContentHealthIssue["kind"], string> = {
 
 export function ContentHealthPanel({ issues }: { issues: ContentHealthIssue[] }) {
   return (
-    <details className="surface mt-8 rounded-xl" aria-labelledby="content-health-title">
+    <details className="group surface mt-8 rounded-xl" aria-labelledby="content-health-title">
       <summary className="cursor-pointer list-none p-5 sm:p-6 [&::-webkit-details-marker]:hidden">
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div>
@@ -23,9 +23,12 @@ export function ContentHealthPanel({ issues }: { issues: ContentHealthIssue[] })
           <h2 id="content-health-title" className="mt-2 text-xl font-semibold">Content health</h2>
           <p className="mt-2 max-w-2xl text-sm leading-6 text-[var(--muted)]">Fix these before a recruiter encounters broken proof, expiring media, or unfinished card copy.</p>
         </div>
+        <div className="flex items-center gap-3">
+        <span className="text-sm font-medium text-[var(--muted)]">Review details</span><ChevronDown aria-hidden className="h-4 w-4 text-[var(--muted)] transition-transform group-open:rotate-180" />
         <div className={`inline-flex items-center gap-2 rounded-full border px-3 py-1.5 text-sm font-semibold ${issues.length ? "border-amber-500/40 bg-amber-500/10 text-amber-700 dark:text-amber-300" : "border-emerald-500/40 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300"}`}>
           {issues.length ? <AlertTriangle aria-hidden className="h-4 w-4" /> : <CheckCircle2 aria-hidden className="h-4 w-4" />}
           {issues.length ? `${issues.length} ${issues.length === 1 ? "item needs" : "items need"} attention` : "Ready to review"}
+        </div>
         </div>
       </div>
       </summary>

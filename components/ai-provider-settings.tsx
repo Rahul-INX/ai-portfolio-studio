@@ -59,11 +59,17 @@ export function AiProviderSettings() {
   async function makePrimary(provider: Provider) {
     const ordered = [provider, ...providers.filter((item) => item.provider !== provider.provider)];
     setBusy(true); setMessage(`Making ${labels[provider.provider]} your primary provider...`);
+    let failed = false;
     for (const [priority, item] of ordered.entries()) {
-      await request("/api/admin/ai-providers", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "update-provider", provider: item.provider, enabled: item.enabled, priority, selectedModel: item.selectedModel ?? "", maxOutputTokens: item.maxOutputTokens, dailyRequestLimit: item.dailyRequestLimit }) });
+      const saved = await request("/api/admin/ai-providers", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "update-provider", provider: item.provider, enabled: item.enabled, priority, selectedModel: item.selectedModel ?? "", maxOutputTokens: item.maxOutputTokens, dailyRequestLimit: item.dailyRequestLimit }) });
+      if (!saved) { failed = true; break; }
     }
     const payload = await request("/api/admin/ai-providers");
-    if (payload) { setProviders(payload.providers); setMessage(`${labels[provider.provider]} is now first in line.`); }
+    if (payload) setProviders(payload.providers);
+    if (failed) setMessage(payload
+      ? "Provider order could not be fully saved. Current settings were reloaded; try again."
+      : "Provider order could not be fully saved, and current settings could not be reloaded. Refresh before trying again.");
+    else if (payload) setMessage(`${labels[provider.provider]} is now first in line.`);
     setBusy(false);
   }
 

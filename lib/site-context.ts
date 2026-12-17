@@ -25,7 +25,7 @@ import {
   safeTimeline
 } from "@/lib/safe-content";
 import { publicProfileCopy, publicProfileSummary } from "@/lib/public-copy";
-import type { ContentKind } from "@/lib/types";
+import type { ContentKind, SkillSignal } from "@/lib/types";
 
 export type SiteContextItem = CitationTarget & {
   id: string;
@@ -214,6 +214,10 @@ function blogHeadingSections(content: string) {
   return sections;
 }
 
+export function skillSignalContext(skill: SkillSignal) {
+  return `Skill: ${skill.name}. Category: ${skill.category}. ${skill.level === null ? "No proficiency estimate has been provided." : `Public proficiency signal: ${skill.level}.`} ${skill.weight === null ? "AI priority has not been calibrated." : `Portfolio weight: ${skill.weight}.`}`;
+}
+
 export async function buildSiteContextItems(useSafeContent = false): Promise<SiteContextItem[]> {
   const [
     profile,
@@ -369,7 +373,7 @@ export async function buildSiteContextItems(useSafeContent = false): Promise<Sit
       title: skill.name,
       section: `Skill ${skill.name}`,
       summary: `${skill.name} is listed as a ${skill.category} skill signal.`,
-      body: `Skill: ${skill.name}. Category: ${skill.category}. Public proficiency signal: ${skill.level}. Portfolio weight: ${skill.weight}.`,
+      body: skillSignalContext(skill),
       tags: ["Skill", skill.category, skill.name]
     })
   );

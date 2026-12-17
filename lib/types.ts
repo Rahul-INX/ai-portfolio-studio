@@ -115,8 +115,8 @@ export type SkillSignal = {
   id?: string;
   name: string;
   category: string;
-  level: number;
-  weight: number;
+  level: number | null;
+  weight: number | null;
 };
 
 export type CertificationSignal = {

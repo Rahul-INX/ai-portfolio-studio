@@ -145,21 +145,21 @@ export const safeProjects: SafeProject[] = [
     kind: "project",
     slug: "cognitut-knowledge-tutoring-system",
     title: "Cognitut Knowledge-Based Tutoring System",
-    subtitle: "A local-knowledge tutoring platform using open-source LLMs, LangChain, and learning analytics.",
+    subtitle: "A Streamlit study tutor using RAG over syllabus and reference-book material.",
     summary:
-      "Final-year GenAI project where students ask questions against syllabus/reference-book knowledge while future phases add cognitive analytics and Bloom's Taxonomy segmentation.",
+      "A Streamlit tutoring project that uses RAG over syllabus and reference-book content to answer student questions; cognitive analytics are planned extensions.",
     description:
-      "Cognitut was built as an education-focused RAG assistant: reference material stays inside a controlled knowledge area, students ask questions interactively, and the product vision connects interaction analytics to personalized guidance and probable job-industry fit.",
+      "## System\n\nBuilt a Streamlit tutoring experience using a RAG pipeline over syllabus and reference-book materials. Students can ask questions and receive context-aware responses based on those sources.\n\n## Tools and planned extensions\n\nUsed LangChain, vector search, and Llama-2/Mistral. Cognitive analytics and Bloom's Taxonomy segmentation were proposed as future phases.",
     status: "ACTIVE",
     techStack: ["Python", "Streamlit", "LangChain", "Hugging Face", "Llama 2", "Mistral", "RAG"],
     tags: ["GenAI", "RAG", "Education", "Analytics"],
     metrics: [
-      { label: "Phase", value: "I live", accent: true },
+      { label: "Phase 1", value: "live demo", accent: true },
       { label: "Knowledge mode", value: "Local corpus" },
       { label: "Analytics plan", value: "Bloom taxonomy" }
     ],
     businessImpact:
-      "Shows how GenAI can support students with bounded answers, personalized learning signals, and transparent knowledge constraints.",
+      "Delivered a Streamlit interface for asking questions against local syllabus and reference-book content through a RAG pipeline. Cognitive analytics and Bloom's Taxonomy segmentation remain planned extensions.",
     architectureCanvas: {
       layers: ["Reference material", "Retriever", "Open-source LLM", "Student interface", "Analytics roadmap"],
       principles: ["Answer inside the knowledge boundary", "Keep learning signals explainable", "Separate tutoring from analytics"],
@@ -173,8 +173,8 @@ export const safeProjects: SafeProject[] = [
   },
   {
     kind: "project",
-    slug: "dynamic-resume-matcher",
-    title: "Dynamic Resume Matcher",
+    slug: "ai-resume-matcher-platform",
+    title: "AI-Driven Resume Matching & Candidate Control Center",
     subtitle: "Full-stack AI resume matching with FastAPI, Angular, RBAC, vector scoring, and candidate chat.",
     summary:
       "An AI-assisted recruitment control center that uploads resumes, extracts structured profiles, ranks candidates, stores result history, and supports candidate analysis chat.",
@@ -184,9 +184,10 @@ export const safeProjects: SafeProject[] = [
     techStack: ["Angular", "FastAPI", "SQLite", "Pydantic AI", "FAISS", "RBAC", "LangChain"],
     tags: ["GenAI", "NLP", "Analytics", "RBAC"],
     metrics: [
-      { label: "Backend routes", value: "61", accent: true },
-      { label: "Workflow", value: "Upload to rank" },
-      { label: "Access model", value: "RBAC" }
+      { label: "Parsing accuracy", value: "50% higher", accent: true },
+      { label: "Match quality", value: "25% improved" },
+      { label: "Resumes evaluated", value: "6,200+" },
+      { label: "Scoring time", value: "Under 10 seconds" }
     ],
     businessImpact:
       "Turns resume screening into an explainable workflow with structured evidence instead of opaque one-score ranking.",
@@ -203,7 +204,7 @@ export const safeProjects: SafeProject[] = [
   {
     kind: "project",
     slug: "ticket-support-system-rag",
-    title: "Ticket Support System RAG Automation",
+    title: "Freshdesk AI Support Agent",
     subtitle: "Freshdesk support automation using OpenAI, LangChain, SQLite, and FAISS.",
     summary:
       "A Python automation service that retrieves similar closed tickets and posts AI-assisted private notes for new support tickets.",
@@ -213,9 +214,9 @@ export const safeProjects: SafeProject[] = [
     techStack: ["Python", "Freshdesk API", "OpenAI", "LangChain", "SQLite", "FAISS", "PyInstaller"],
     tags: ["GenAI", "RAG", "Automation", "MLOps"],
     metrics: [
-      { label: "Historical rows", value: "240k+", accent: true },
-      { label: "Indexed entries", value: "228k+" },
-      { label: "Output", value: "Private notes" }
+      { label: "Tickets processed", value: "90K+", accent: true },
+      { label: "Resolution time", value: "30% lower" },
+      { label: "Turnaround", value: "20% faster" }
     ],
     businessImpact:
       "Reduces repeated investigation by making resolved-ticket knowledge available inside the support workflow.",
@@ -240,11 +241,7 @@ export const safeProjects: SafeProject[] = [
     status: "MAINTAINED",
     techStack: ["Python", "Flask", "LangChain", "OpenAI", "FAISS", "python-docx", "Pydantic"],
     tags: ["GenAI", "RAG", "Document AI", "NLP"],
-    metrics: [
-      { label: "API routes", value: "5", accent: true },
-      { label: "Test manuals", value: "23" },
-      { label: "Image assets", value: "167+" }
-    ],
+    metrics: [],
     businessImpact:
       "Makes procedural manuals searchable and answerable while preserving screenshots that help users follow product workflows.",
     architectureCanvas: {
@@ -262,19 +259,18 @@ export const safeProjects: SafeProject[] = [
     title: "Wind Speed Prediction (R&D) - Leap Green Energy",
     subtitle: "Collaborative R&D optimizing wind power forecasting using real-world turbine data.",
     summary:
-      "Trained machine learning models on raw data from Leap Green Energy's windmills, successfully addressing complex preprocessing challenges and 30% missing values.",
+      "A collaborative wind-speed forecasting project using raw turbine sensor data with nearly 30% missing values.",
     description:
-      "Working directly with Leap Green Energy's raw windmill data, this collaborative R&D project focused on optimizing wind power forecasting. Under HOD guidance, our team of six preprocessed and engineered a machine learning model on turbine metrics (wind speed, direction, ambient temperature, generated power) despite noisy inputs and 30% missing data values, laying the groundwork for robust forecasting.",
+      "Worked with wind speed, direction, ambient temperature, and generated-power measurements. Prepared noisy turbine data with nearly 30% missing values and engineered a machine-learning model to support wind-speed forecasting.",
     status: "COMPLETED",
     techStack: ["Python", "Pandas", "NumPy", "scikit-learn", "Machine Learning", "Data Imputation"],
     tags: ["Data Science", "Machine Learning", "Forecasting", "R&D"],
     metrics: [
-      { label: "Missing values", value: "30% preprocessed", accent: true },
-      { label: "Team size", value: "6 members" },
+      { label: "Missing values", value: "Nearly 30%", accent: true },
       { label: "Focus", value: "Wind power forecasting" }
     ],
     businessImpact:
-      "Improved the baseline forecasting accuracy of wind energy yields by demonstrating a robust preprocessing pipeline for raw turbine sensor feeds.",
+      "Built a preprocessing pipeline for noisy turbine measurements with nearly 30% missing values, establishing a more reliable baseline for wind-speed forecasting.",
     architectureCanvas: {
       layers: ["Windmill sensors", "Raw data ingestion", "Missing value imputation", "Feature engineering", "scikit-learn regressor model"],
       principles: ["Impute early to preserve sample size", "Ensure feature alignment across turbine types", "Prioritize interpretability for energy operators"],
@@ -291,9 +287,9 @@ export const safeProjects: SafeProject[] = [
     title: "Emotion Recognition: TensorFlow-based Text Classification",
     subtitle: "A Bidirectional LSTM neural network trained on the Tweet Emotion dataset to identify multi-class emotions.",
     summary:
-      "A robust natural language processing model using TensorFlow and a BiLSTM architecture to classify textual expressions into six emotional categories.",
+      "A TensorFlow BiLSTM classifier that predicts six emotions from text; the resume reports 85% accuracy.",
     description:
-      "This project leverages a TensorFlow-based Bidirectional LSTM neural network, complemented by an embedding layer, to capture sequential dependencies and nuanced word representations. Trained on the Tweet Emotion dataset, it classifies textual data into six key emotions: joy, sadness, anger, surprise, fear, and love. The model is built to be fast, accurate, and versatile for sentiment analysis, social media monitoring, and customer feedback triage.",
+      "Implemented a TensorFlow BiLSTM classifier with an embedding layer using the Tweet Emotion dataset. It predicts six labels: joy, sadness, anger, surprise, fear, and love. The resume lists 85% accuracy for this project.",
     status: "COMPLETED",
     techStack: ["TensorFlow", "Keras", "Python", "Bidirectional LSTM", "Word Embeddings", "NLP"],
     tags: ["Deep Learning", "NLP", "Text Classification", "TensorFlow"],
@@ -303,7 +299,7 @@ export const safeProjects: SafeProject[] = [
       { label: "Dataset", value: "Tweet Emotion" }
     ],
     businessImpact:
-      "Demonstrated a high-speed text classification pipeline that can be adapted for real-time customer support sentiment monitoring and feedback prioritization.",
+      "The resume reports 85% classification accuracy for the emotion text-classification project.",
     architectureCanvas: {
       layers: ["Raw text input", "Tokenization & padding", "Embedding layer", "Bidirectional LSTM", "Dense classification layer", "Softmax output"],
       principles: ["Capture context bidirectionally", "Optimize token length for inference speed", "Maintain strict separation of training sets"],
@@ -591,24 +587,25 @@ export const safeDashboards: SafeDashboard[] = [
 ];
 
 export const safeSkills: SkillSignal[] = [
-  { name: "RAG Systems", category: "GenAI", level: 92, weight: 5 },
-  { name: "LangChain", category: "GenAI", level: 86, weight: 4 },
-  { name: "Vector Search", category: "GenAI", level: 88, weight: 4 },
-  { name: "Python", category: "Engineering", level: 90, weight: 5 },
-  { name: "FastAPI / Flask", category: "Engineering", level: 84, weight: 4 },
-  { name: "Angular / Streamlit", category: "Frontend", level: 78, weight: 3 },
-  { name: "Pandas / NumPy", category: "Data Science", level: 82, weight: 4 },
-  { name: "scikit-learn", category: "Data Science", level: 78, weight: 3 },
+  { name: "Streamlit", category: "AI Applications", level: 78, weight: 3 },
+  { name: "AI Observability", category: "AI Engineering", level: null, weight: null },
   { name: "NLP", category: "Data Science", level: 84, weight: 4 },
-  { name: "MLOps", category: "Operations", level: 80, weight: 4 },
-  { name: "Leadership", category: "Professional", level: 86, weight: 4 },
-  { name: "Problem Solving", category: "Professional", level: 90, weight: 5 },
+  { name: "Pandas / NumPy", category: "Data Science", level: 82, weight: 4 },
   { name: "TensorFlow / Keras", category: "Data Science", level: 82, weight: 4 },
+  { name: "scikit-learn", category: "Data Science", level: 78, weight: 3 },
+  { name: "FastAPI / Flask", category: "Engineering", level: 84, weight: 4 },
+  { name: "Python", category: "Engineering", level: 90, weight: 5 },
   { name: "SQL / SQLite", category: "Engineering", level: 80, weight: 4 },
+  { name: "TypeScript", category: "Engineering", level: 76, weight: 3 },
+  { name: "RAG Systems", category: "GenAI", level: 92, weight: 5 },
+  { name: "Vector Search", category: "GenAI", level: 88, weight: 4 },
+  { name: "LangChain", category: "GenAI", level: 86, weight: 4 },
+  { name: "Prompt Engineering", category: "GenAI", level: 80, weight: 4 },
+  { name: "Pydantic AI", category: "GenAI", level: 75, weight: 3 },
+  { name: "LlamaIndex", category: "GenAI", level: null, weight: null },
+  { name: "Hugging Face", category: "Machine Learning", level: null, weight: null },
   { name: "Git / Version Control", category: "Operations", level: 85, weight: 4 },
-  { name: "Docker", category: "Operations", level: 78, weight: 3 },
-  { name: "HTML / CSS", category: "Frontend", level: 82, weight: 3 },
-  { name: "TypeScript", category: "Frontend", level: 76, weight: 3 }
+  { name: "Leadership", category: "Professional", level: 86, weight: 4 }
 ];
 
 export const safeTimeline: TimelineItem[] = [
@@ -621,18 +618,18 @@ export const safeTimeline: TimelineItem[] = [
     sortOrder: 1
   },
   {
-    title: "Applied ML Projects",
-    period: "2023",
+    title: "Applied AI/ML Projects",
+    period: "2023-2024",
     description:
-      "Built applied ML projects including wind speed prediction with missing-value preprocessing and TensorFlow-based text emotion recognition.",
-    signal: "Modeling",
+      "- Built applied ML projects, including wind-speed prediction with missing-value preprocessing and TensorFlow-based text emotion recognition.\n\n- Built Cognitut, a study chatbot that answers questions from syllabi and reference books.\n\n- Received an invitation for a software (AI, ML, Python) industrial internship opportunity with Protowiz Private Limited, dated March 9, 2024.\n\n![Protowiz internship invitation letter, dated March 9, 2024](/api/media/cmtu29d0t000004jxb5bxmedp)",
+    signal: "Data Science Foundation",
     sortOrder: 2
   },
   {
     title: "RAG and AI Engineering",
     period: "2024 - 2025",
     description:
-      "Moved from model experiments into LangChain/RAG systems such as Cognitut, AskMax, support-ticket automation, and resume intelligence workflows.",
+      "Transitioned from foundational model experimentation to architecting and deploying RAG-based systems and AI-powered MVPs using frameworks like LangChain\n\n**Appreciated for Rapid learning and Deliveries**",
     signal: "Systems",
     sortOrder: 3
   },
@@ -640,33 +637,9 @@ export const safeTimeline: TimelineItem[] = [
     title: "Senior AI Product Thinking",
     period: "2026",
     description:
-      "Focused on evidence-led AI products, retrieval quality, structured extraction, RBAC-aware tools, and production-minded GenAI workflows.",
+      "Focused on building GenAI applications and systems, retrieval quality, structured extraction, RBAC-aware tools, and production-minded workflows.\n\nSelected projects include:\n\n- [Freshdesk AI-Assisted Ticket Resolution](/project/ticket-support-system-rag)\n- [Illustrated User Manuals Chatbot](/project/askmax-document-rag)\n- [AI-First Resume Matcher](/project/ai-resume-matcher-platform)",
     signal: "Trust",
     sortOrder: 4
-  },
-  {
-    title: "NCC Cadet Sergeant & Soft Skills Mentorship",
-    period: "2020 - 2023",
-    description:
-      "Served as Sergeant in the National Cadet Corps (NCC), leading junior cadets, coordinating soft skills/theory sessions, and representing the unit in rifle shooting up to Pre-IGC camp.",
-    signal: "Leadership",
-    sortOrder: 5
-  },
-  {
-    title: "Veltech Multitech ED Cell Coordination",
-    period: "2022 - 2024",
-    description:
-      "Student Coordinator at the Veltech Multitech Entrepreneurship Development Cell, leading customer expectation cohorts, pitching business designs, and organizing college-level events.",
-    signal: "Entrepreneurship",
-    sortOrder: 6
-  },
-  {
-    title: "Web Developer Internship - Engineering Monks",
-    period: "2023",
-    description:
-      "Gained industry experience in full-stack web development, working on user-facing React components, styling systems, and API integrations.",
-    signal: "Professional",
-    sortOrder: 7
   }
 ];
 

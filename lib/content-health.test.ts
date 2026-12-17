@@ -34,5 +34,10 @@ test("flags recruiter trust defects outside card summaries", () => {
   assert.ok(issues.some((issue) => issue.kind === "site-profile"));
   assert.ok(issues.some((issue) => issue.kind === "certification"));
   assert.ok(issues.some((issue) => issue.kind === "timeline"));
-  assert.ok(issues.some((issue) => issue.message.includes("public repo or demo")));
+  assert.equal(issues.some((issue) => issue.message.includes("public repo or demo")), false);
+});
+
+test("does not treat an openly disclosed absence of public proof as an actionable defect", () => {
+  const issues = scanContentHealth([{ ...item, summary: "A private project. No public repo or demo is available.", imageUrl: "" }]);
+  assert.equal(issues.some((issue) => issue.message.includes("public repo or demo")), false);
 });

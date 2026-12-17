@@ -282,3 +282,32 @@ test("refines one existing field while preserving its source facts and markdown"
   assert.match(refined.text, /24 approved guides/);
   assert.match(refined.text, /https:\/\/example\.test\/docs/);
 });
+
+test("retries refinement that drops source numbers or link targets", async () => {
+  const outputs = ["Processed 240 guides. [Docs](https://example.test/other).", "Processed 24 guides. [Docs](https://example.test/docs)."];
+  let calls = 0;
+  const result = await refinePortfolioText(
+    { label: "Description", value: "Processed 24 guides. [Docs](https://example.test/docs).", context: { kind: "project", field: "description" } },
+    async (_prompt, schema) => ({ provider: "GEMINI" as const, model: "test", value: schema.parse({ text: outputs[calls++] }), text: "" }),
+  );
+  assert.equal(calls, 2);
+  assert.match(result.text, /24 guides/);
+  assert.match(result.text, /https:\/\/example\.test\/docs/);
+});
+
+test("rejects refinement that keeps dropping a source fact after retry", async () => {
+  let calls = 0;
+  await assert.rejects(refinePortfolioText(
+    { label: "Description", value: "Processed 24 guides.", context: { kind: "project", field: "description" } },
+    async (_prompt, schema) => { calls += 1; return { provider: "GEMINI" as const, model: "test", value: schema.parse({ text: "Processed many guides." }), text: "" }; },
+  ), /preserve every source number or link/);
+  assert.equal(calls, 2);
+});
+
+test("accepts a bare source URL converted into a Markdown link without its sentence period", async () => {
+  const refined = await refinePortfolioText(
+    { label: "Description", value: "See https://example.test/docs.", context: { kind: "project", field: "description" } },
+    async (_prompt, schema) => ({ provider: "GEMINI" as const, model: "test", value: schema.parse({ text: "See [the docs](https://example.test/docs)." }), text: "" }),
+  );
+  assert.match(refined.text, /\]\(https:\/\/example\.test\/docs\)/);
+});

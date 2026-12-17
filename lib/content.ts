@@ -299,7 +299,7 @@ export const getExplorerItems = cache(async (): Promise<ExplorerItem[]> => {
 export const getSkills = cache(async (fallbackWhenEmpty = true) => {
   if (!canReadDatabase()) return safeSkills;
   try {
-    const rows = await withRetry(() => prisma.skill.findMany({ orderBy: [{ category: "asc" }, { level: "desc" }] }));
+    const rows = await withRetry(() => prisma.skill.findMany({ orderBy: [{ category: "asc" }, { level: { sort: "desc", nulls: "last" } }, { name: "asc" }] }));
     return rows.length
       ? rows.map((row) => ({
           id: row.id,

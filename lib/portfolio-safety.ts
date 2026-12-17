@@ -295,7 +295,20 @@ export async function refinePortfolioText(input: { label: string; value: string;
     enforceQuota: true,
   };
   for (let attempt = 0; ; attempt += 1) {
-    try { return (await run(prompt, schema)).value as { text: string }; }
+    try {
+      const result = (await run(prompt, schema)).value as { text: string };
+      const source = input.value.replace(/https?:\/\/[^\s)]+/g, " ");
+      const output = result.text.replace(/https?:\/\/[^\s)]+/g, " ");
+      const numbers: string[] = source.match(/\b\d[\d,]*(?:\.\d+)?(?:\s?(?:%|[KkMm](?:\+)?))?/g) ?? [];
+      const outputNumbers: string[] = output.match(/\b\d[\d,]*(?:\.\d+)?(?:\s?(?:%|[KkMm](?:\+)?))?/g) ?? [];
+      const links = Array.from(input.value.matchAll(/\]\(([^)]+)\)/g), (match) => match[1] ?? "").filter(Boolean);
+      // shortcut: trim sentence punctuation after bare URLs, upgrade if the portfolio intentionally uses punctuation at a URL's end.
+      const rawUrls: string[] = (input.value.match(/https?:\/\/[^\s)]+/g) ?? []).map((url) => url.replace(/[.,!?;:]+$/, ""));
+      const missing = [...numbers.filter((number) => !outputNumbers.includes(number)), ...[...links, ...rawUrls].filter((link) => !result.text.includes(link))];
+      if (!missing.length) return result;
+      if (attempt > 0) throw new Error("AI refinement must preserve every source number or link.");
+      prompt.messages.push({ role: "user", content: `The previous refinement omitted or changed required source facts. Preserve these exactly: ${missing.join(", ")}. Return the complete refined field again.` });
+    }
     catch (error) {
       if (attempt > 0 || (!(error instanceof ZodError) && !(error instanceof SyntaxError))) throw error;
       prompt.messages.push({ role: "user", content: "The previous response failed schema validation. Return valid JSON with a nonempty text field." });
