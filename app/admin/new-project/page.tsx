@@ -23,8 +23,10 @@ export const metadata: Metadata = {
   robots: { index: false, follow: false }
 };
 
-export default async function NewProjectPage() {
+export default async function NewProjectPage({ searchParams }: { searchParams: Promise<{ kind?: string; record?: string }> }) {
   if (!(await getAdminSession())) redirect("/admin/login");
+  const { kind, record } = await searchParams;
+  if (kind === "timeline") redirect(`/admin/journey?record=${encodeURIComponent(record ?? "new")}`);
   // Fetch sequentially to avoid exhausting Neon's connection pool
   const profile = await getSiteProfile();
   const projects = await getProjects(true);

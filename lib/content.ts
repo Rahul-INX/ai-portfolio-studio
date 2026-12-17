@@ -315,7 +315,7 @@ export const getSkills = cache(async () => {
   }
 });
 
-export const getTimeline = cache(async () => {
+export const getTimeline = cache(async (fallbackWhenEmpty = true) => {
   if (!canReadDatabase()) return safeTimeline;
   try {
     const rows = await withRetry(() => prisma.timelineEvent.findMany({ orderBy: { sortOrder: "asc" } }));
@@ -328,7 +328,7 @@ export const getTimeline = cache(async () => {
           signal: row.signal,
           sortOrder: row.sortOrder
         }))
-      : safeTimeline;
+      : fallbackWhenEmpty ? safeTimeline : [];
   } catch (error) {
     markDatabaseUnavailable(error);
     return safeTimeline;
