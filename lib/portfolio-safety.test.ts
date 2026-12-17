@@ -29,3 +29,23 @@ test("keeps a generated draft editable but strips an owner-marked company name f
   assert.doesNotMatch(`${review.draft.title} ${review.draft.summary} ${review.draft.tags.join(" ")}`, /Acme Labs/i);
   assert.equal(review.requiresOwnerReview, true);
 });
+
+test("redacts, deduplicates, and caps provider arrays before validating the final draft", async () => {
+  const review = await reviewPortfolioSource(
+    { source: "A technical workflow using retrieval and observability for safer support.", kind: "project", restrictedTerms: ["Acme Labs"] },
+    async (_prompt, schema) => {
+      const value = {
+        title: "A retrieval support workflow",
+        summary: "Built a retrieval workflow that surfaces useful prior resolutions for support teams.",
+        tags: ["RAG", "Acme Labs", "Acme Labs", "distributed systems", "observability", "data systems", "privacy"],
+        reviewNotes: ["Confirm the public description is accurate.", "Review the security wording.", "Check the deployment details.", "Verify the performance claim.", "Confirm ownership of the work.", "Review any remaining private details."],
+      };
+      assert.doesNotThrow(() => schema.parse(value));
+      return { provider: "GEMINI" as const, model: "test-model", value, text: "" };
+    },
+  );
+
+  assert.deepEqual(review.draft.tags, ["RAG", "[redacted organization detail]", "distributed systems", "observability", "data systems"]);
+  assert.equal(review.draft.reviewNotes.length, 5);
+  assert.doesNotMatch(JSON.stringify(review.draft), /Acme Labs/i);
+});

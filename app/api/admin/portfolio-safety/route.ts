@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { getServerSession } from "next-auth";
+import { ZodError } from "zod";
 import { authOptions, isAdminSession } from "@/lib/auth";
 import { portfolioReviewKinds, reviewPortfolioSource, type PortfolioReviewKind } from "@/lib/portfolio-safety";
 
@@ -57,6 +58,9 @@ export async function POST(request: Request) {
     const result = await reviewPortfolioSource({ source, kind: kind as PortfolioReviewKind, restrictedTerms });
     return NextResponse.json(result);
   } catch (error) {
+    if (error instanceof ZodError) {
+      return NextResponse.json({ error: "The generated draft did not match the expected format. Try again; nothing was saved." }, { status: 502 });
+    }
     const message = error instanceof Error ? error.message : "The publish-safety review could not be completed.";
     const isSourceError = message.startsWith("Source file is") || message.startsWith("Attach a .txt");
     return NextResponse.json({ error: message }, { status: isSourceError ? 400 : 502 });

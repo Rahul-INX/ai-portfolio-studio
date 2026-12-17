@@ -11,12 +11,19 @@ export const portfolioDraftSchema = z.object({
   reviewNotes: z.array(z.string().trim().min(4).max(180)).max(5),
 });
 
+const portfolioDraftResponseSchema = z.object({
+  title: z.string().trim().min(4).max(100),
+  summary: z.string().trim().min(40).max(700),
+  tags: z.array(z.string().trim().min(2).max(32)).min(1),
+  reviewNotes: z.array(z.string().trim().min(4).max(180)),
+});
+
 export type PortfolioSafetyFinding = { type: "redacted" | "review"; label: string };
-type PortfolioDraft = z.infer<typeof portfolioDraftSchema>;
+type PortfolioDraftResponse = z.infer<typeof portfolioDraftResponseSchema>;
 type PortfolioGenerator = (
   prompt: ProviderPrompt,
-  schema: typeof portfolioDraftSchema,
-) => Promise<{ text: string; provider: "GEMINI" | "OPENAI" | "ANTHROPIC" | "XAI"; model: string; value: PortfolioDraft }>;
+  schema: typeof portfolioDraftResponseSchema,
+) => Promise<{ text: string; provider: "GEMINI" | "OPENAI" | "ANTHROPIC" | "XAI"; model: string; value: PortfolioDraftResponse }>;
 
 const replacements: Array<{ label: string; expression: RegExp; replacement: string }> = [
   { label: "email address", expression: /\b[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}\b/gi, replacement: "[redacted email]" },
@@ -67,7 +74,7 @@ Rules:
 - Use generic wording such as “an enterprise support workflow” only when necessary.
 - Do not fabricate results, scale, team size, ownership, production status, or tools.
 - Keep the summary to 2–4 concise sentences and focus on problem, method, and public-safe outcome.
-- Tags must be broadly public technical topics, not organization or product names.
+- Return 1–5 tags that are broadly public technical topics, not organization or product names.
 - reviewNotes must identify what the owner still needs to verify before publishing.
 - Return only JSON matching the requested schema. This is a draft for owner review, never a confidentiality certification.`;
 }
@@ -81,11 +88,11 @@ export async function reviewPortfolioSource(
     system: portfolioSafetyPrompt(input.kind),
     messages: [{ role: "user", content: `Create a public-safe ${input.kind} draft from this redacted source:\n\n${redacted.text}` }],
     temperature: 0.1,
-    jsonSchema: z.toJSONSchema(portfolioDraftSchema),
+    jsonSchema: z.toJSONSchema(portfolioDraftResponseSchema),
     timeoutMs: 30_000,
     enforceQuota: true,
   };
-  const result = await run(prompt, portfolioDraftSchema);
+  const result = await run(prompt, portfolioDraftResponseSchema);
   const draft = portfolioDraftSchema.parse({
     ...result.value,
     title: safeText(result.value.title, input.restrictedTerms ?? []),
