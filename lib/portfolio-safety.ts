@@ -4,26 +4,95 @@ import { runJsonWithFallback, type ProviderPrompt } from "@/lib/ai-providers";
 export const portfolioReviewKinds = ["project", "case-study", "experiment", "blog", "dashboard"] as const;
 export type PortfolioReviewKind = (typeof portfolioReviewKinds)[number];
 
-export const portfolioDraftSchema = z.object({
-  title: z.string().trim().min(4).max(100),
-  summary: z.string().trim().min(40).max(700),
-  tags: z.array(z.string().trim().min(2).max(32)).min(1).max(5),
-  reviewNotes: z.array(z.string().trim().min(4).max(180)).max(5),
+const shortText = (max: number) => z.string().trim().min(1).max(max);
+const tagSchema = z.string().trim().min(2).max(32);
+const noteSchema = z.string().trim().min(4).max(180);
+const metricSchema = z.object({ label: shortText(80), value: shortText(120), accent: z.boolean().optional() });
+const architectureSchema = z.object({
+  layers: z.array(shortText(240)),
+  principles: z.array(shortText(240)),
+  riskControls: z.array(shortText(240)),
 });
+const commonResponseShape = {
+  title: z.string().trim().min(4).max(100),
+  tags: z.array(tagSchema),
+  reviewNotes: z.array(noteSchema),
+};
 
-const portfolioDraftResponseSchema = z.object({
-  title: z.string().trim().min(4).max(100),
-  summary: z.string().trim().min(40).max(700),
-  tags: z.array(z.string().trim().min(2).max(32)).min(1),
-  reviewNotes: z.array(z.string().trim().min(4).max(180)),
-});
+const portfolioDraftResponseSchemas = {
+  project: z.object({
+    ...commonResponseShape,
+    kind: z.literal("project"),
+    subtitle: z.string().trim().min(10).max(180),
+    summary: z.string().trim().min(20).max(700),
+    description: z.string().trim().min(20).max(3_000),
+    businessImpact: z.string().trim().min(10).max(1_500),
+    techStack: z.array(shortText(60)),
+    metrics: z.array(metricSchema),
+    architectureCanvas: architectureSchema,
+  }),
+  "case-study": z.object({
+    ...commonResponseShape,
+    kind: z.literal("case-study"),
+    summary: z.string().trim().min(20).max(700),
+    problem: z.string().trim().min(10).max(1_200),
+    context: z.string().trim().min(10).max(1_200),
+    approach: z.string().trim().min(10).max(1_500),
+    businessValue: z.string().trim().min(10).max(1_200),
+  }),
+  experiment: z.object({
+    ...commonResponseShape,
+    kind: z.literal("experiment"),
+    summary: z.string().trim().min(20).max(700),
+    hypothesis: z.string().trim().min(10).max(1_000),
+    method: z.string().trim().min(10).max(1_500),
+    findings: z.string().trim().min(10).max(1_500),
+    nextStep: z.string().trim().min(10).max(1_000),
+    metrics: z.array(metricSchema),
+  }),
+  blog: z.object({
+    ...commonResponseShape,
+    kind: z.literal("blog"),
+    excerpt: z.string().trim().min(20).max(400),
+    content: z.string().trim().min(20).max(5_000),
+    seoTitle: z.string().trim().min(8).max(120),
+    seoSummary: z.string().trim().min(20).max(300),
+  }),
+  dashboard: z.object({
+    ...commonResponseShape,
+    kind: z.literal("dashboard"),
+    summary: z.string().trim().min(20).max(700),
+  }),
+} satisfies Record<PortfolioReviewKind, z.ZodTypeAny>;
+
+const finalCommonShape = {
+  tags: z.array(tagSchema).min(1).max(5),
+  reviewNotes: z.array(noteSchema).max(5),
+};
+
+const portfolioDraftSchemas = {
+  project: portfolioDraftResponseSchemas.project.extend({
+    ...finalCommonShape,
+    techStack: z.array(shortText(60)).max(12),
+    metrics: z.array(metricSchema).max(5),
+    architectureCanvas: z.object({
+      layers: z.array(shortText(240)).max(8),
+      principles: z.array(shortText(240)).max(8),
+      riskControls: z.array(shortText(240)).max(8),
+    }),
+  }),
+  "case-study": portfolioDraftResponseSchemas["case-study"].extend(finalCommonShape),
+  experiment: portfolioDraftResponseSchemas.experiment.extend({ ...finalCommonShape, metrics: z.array(metricSchema).max(5) }),
+  blog: portfolioDraftResponseSchemas.blog.extend(finalCommonShape),
+  dashboard: portfolioDraftResponseSchemas.dashboard.extend(finalCommonShape),
+} satisfies Record<PortfolioReviewKind, z.ZodTypeAny>;
 
 export type PortfolioSafetyFinding = { type: "redacted" | "review"; label: string };
-type PortfolioDraftResponse = z.infer<typeof portfolioDraftResponseSchema>;
+export type PortfolioDraft = { [K in PortfolioReviewKind]: z.infer<(typeof portfolioDraftSchemas)[K]> }[PortfolioReviewKind];
 type PortfolioGenerator = (
   prompt: ProviderPrompt,
-  schema: typeof portfolioDraftResponseSchema,
-) => Promise<{ text: string; provider: "GEMINI" | "OPENAI" | "ANTHROPIC" | "XAI"; model: string; value: PortfolioDraftResponse }>;
+  schema: { parse(value: unknown): unknown },
+) => Promise<{ text: string; provider: "GEMINI" | "OPENAI" | "ANTHROPIC" | "XAI"; model: string; value: unknown }>;
 
 const replacements: Array<{ label: string; expression: RegExp; replacement: string }> = [
   { label: "email address", expression: /\b[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}\b/gi, replacement: "[redacted email]" },
@@ -64,18 +133,84 @@ function safeText(value: string, restrictedTerms: string[]) {
   return redactPortfolioSource(value, restrictedTerms).text;
 }
 
-export function portfolioSafetyPrompt(kind: PortfolioReviewKind) {
-  return `You produce a short, public-safe portfolio draft for a ${kind}.
+function sanitizeGeneratedValue(value: unknown, restrictedTerms: string[]): unknown {
+  if (typeof value === "string") return safeText(value, restrictedTerms);
+  if (Array.isArray(value)) return value.map((entry) => sanitizeGeneratedValue(entry, restrictedTerms));
+  if (value && typeof value === "object") {
+    return Object.fromEntries(Object.entries(value).map(([key, entry]) => [key, key === "kind" ? entry : sanitizeGeneratedValue(entry, restrictedTerms)]));
+  }
+  return value;
+}
 
-The supplied source has already been mechanically redacted, but it may still contain private or company-specific material. Write only a truthful, generic account of the candidate's own technical contribution.
+function uniqueMetrics(metrics: z.infer<typeof metricSchema>[]) {
+  const seen = new Set<string>();
+  return metrics.filter((metric) => {
+    const key = `${metric.label}\0${metric.value}`;
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
+}
+
+function normalizedDraft(kind: PortfolioReviewKind, value: unknown, restrictedTerms: string[]): PortfolioDraft {
+  if (!value || typeof value !== "object" || Array.isArray(value)) throw new Error("Generated draft must be a structured object.");
+  const clean = sanitizeGeneratedValue(value, restrictedTerms) as Record<string, unknown>;
+  const tags = unique(clean.tags as string[]).slice(0, 5);
+  const reviewNotes = unique(clean.reviewNotes as string[]).slice(0, 5);
+  if (clean.kind !== kind) throw new Error(`Generated content type did not match the selected editor (${String(clean.kind)} != ${kind}).`);
+
+  switch (kind) {
+    case "project": {
+      const architecture = clean.architectureCanvas as z.infer<typeof architectureSchema>;
+      return portfolioDraftSchemas.project.parse({
+        ...clean,
+        tags,
+        reviewNotes,
+        techStack: unique(clean.techStack as string[]).slice(0, 12),
+        metrics: uniqueMetrics(clean.metrics as z.infer<typeof metricSchema>[]).slice(0, 5),
+        architectureCanvas: {
+          layers: unique(architecture.layers).slice(0, 8),
+          principles: unique(architecture.principles).slice(0, 8),
+          riskControls: unique(architecture.riskControls).slice(0, 8),
+        },
+      });
+    }
+    case "experiment":
+      return portfolioDraftSchemas.experiment.parse({
+        ...clean,
+        tags,
+        reviewNotes,
+        metrics: uniqueMetrics(clean.metrics as z.infer<typeof metricSchema>[]).slice(0, 5),
+      });
+    case "case-study":
+      return portfolioDraftSchemas["case-study"].parse({ ...clean, tags, reviewNotes });
+    case "blog":
+      return portfolioDraftSchemas.blog.parse({ ...clean, tags, reviewNotes });
+    case "dashboard":
+      return portfolioDraftSchemas.dashboard.parse({ ...clean, tags, reviewNotes });
+  }
+}
+
+export function portfolioSafetyPrompt(kind: PortfolioReviewKind) {
+  const sectionInstructions = {
+    project: `Project fields answer different visitor questions: subtitle says what the system does; summary is a compact discovery-card overview; description explains the problem and implementation; businessImpact states the supported outcome without repeating the description; techStack contains only tools named in the source; metrics contain only source-stated outcomes; architectureCanvas.layers lists described components or stages in execution order, principles captures described design choices, and riskControls lists stated safeguards. Use empty metrics or architecture lists when the source gives no evidence.`,
+    "case-study": `Keep the case-study fields distinct: summary previews the story; problem describes the user's need; context explains the constraints or setting; approach describes the work; business value (businessValue) states the source-supported result.`,
+    experiment: `Keep experiment fields distinct: summary previews the test; hypothesis is the claim being tested; method is the described procedure; findings contain only reported observations; nextStep is an explicit follow-up or a clearly labeled recommendation. Metrics must be directly stated in the source; return an empty list when none are reported.`,
+    blog: `Create the full article, not only an excerpt. The excerpt is a short preview, content is a coherent article with useful headings, seoTitle is concise, and seoSummary describes the article without adding claims. Do not add generic filler to reach a target length.`,
+    dashboard: `Write a concise summary that tells visitors what the dashboard represents and which evidence it helps them inspect. Do not invent data sources, refresh cadence, or findings.`,
+  } satisfies Record<PortfolioReviewKind, string>;
+
+  return `Create a complete, public-safe ${kind} draft for a portfolio visitor evaluating the work.
+
+The supplied notes have already been mechanically redacted, but may still include private or company-specific material. First identify the stated problem, users, contribution, components and sequence, methods, outcomes, tools, risks, and evidence. Map each fact only to the relevant output section; do not repeat one paragraph across fields.
 
 Rules:
 - Never name or infer a company, client, customer, product, internal system, employee, location, contact, URL, ticket, account, proprietary dataset, revenue, or confidential metric.
-- Use generic wording such as “an enterprise support workflow” only when necessary.
-- Do not fabricate results, scale, team size, ownership, production status, or tools.
-- Keep the summary to 2–4 concise sentences and focus on problem, method, and public-safe outcome.
+- Do not fabricate results, scale, team size, ownership, production status, dates, URLs, metrics, risks, controls, or tools.
+- Preserve uncertainty. If a required field cannot be supported, write a clear draft for owner completion and add a specific review note; do not turn an unknown into a claim.
 - Return 1–5 tags that are broadly public technical topics, not organization or product names.
-- reviewNotes must identify what the owner still needs to verify before publishing.
+- ` + sectionInstructions[kind] + `
+- reviewNotes must identify concrete source gaps and claims the owner should verify before publishing.
 - Return only JSON matching the requested schema. This is a draft for owner review, never a confidentiality certification.`;
 }
 
@@ -88,18 +223,12 @@ export async function reviewPortfolioSource(
     system: portfolioSafetyPrompt(input.kind),
     messages: [{ role: "user", content: `Create a public-safe ${input.kind} draft from this redacted source:\n\n${redacted.text}` }],
     temperature: 0.1,
-    jsonSchema: z.toJSONSchema(portfolioDraftResponseSchema),
+    jsonSchema: z.toJSONSchema(portfolioDraftResponseSchemas[input.kind]),
     timeoutMs: 30_000,
     enforceQuota: true,
   };
-  const result = await run(prompt, portfolioDraftResponseSchema);
-  const draft = portfolioDraftSchema.parse({
-    ...result.value,
-    title: safeText(result.value.title, input.restrictedTerms ?? []),
-    summary: safeText(result.value.summary, input.restrictedTerms ?? []),
-    tags: unique(result.value.tags.map((tag) => safeText(tag, input.restrictedTerms ?? []))).slice(0, 5),
-    reviewNotes: unique(result.value.reviewNotes.map((note) => safeText(note, input.restrictedTerms ?? []))).slice(0, 5),
-  });
+  const result = await run(prompt, portfolioDraftResponseSchemas[input.kind]);
+  const draft = normalizedDraft(input.kind, result.value, input.restrictedTerms ?? []);
   const outputFindings = redactPortfolioSource(JSON.stringify(result.value), input.restrictedTerms).findings;
   return {
     draft,

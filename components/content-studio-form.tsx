@@ -11,6 +11,7 @@ import { uploadPortfolioMedia } from "@/lib/media-upload";
 import { ProfileImageCropper } from "@/components/profile-image-cropper";
 import { readApiResponse } from "@/lib/api-response";
 import { resolvePortfolioMedia } from "@/lib/media";
+import type { PortfolioDraft, PortfolioReviewKind } from "@/lib/portfolio-safety";
 import type {
   AchievementSignal,
   CertificationSignal,
@@ -401,6 +402,7 @@ export function ContentStudioForm({ data }: { data: StudioData }) {
     signatureFor("site-profile", "", "", "", "", "ACTIVE", "PUBLISHED", profileValues(data.profile))
   );
   const [saving, setSaving] = useState(false);
+  const [hasPendingSafetyDraft, setHasPendingSafetyDraft] = useState(false);
   const [fieldFilter, setFieldFilter] = useState("");
   const [showAllProfileFields, setShowAllProfileFields] = useState(false);
 
@@ -482,6 +484,8 @@ export function ContentStudioForm({ data }: { data: StudioData }) {
   }
 
   function changeKind(nextKind: EditableKind) {
+    if (nextKind === kind || (hasUnsavedChangesOrPending() && !window.confirm("You have an unapplied or unsaved portfolio draft. Leave this editor and lose the current work?"))) return;
+    setHasPendingSafetyDraft(false);
     setKind(nextKind);
     setFieldFilter("");
     setShowAllProfileFields(false);
@@ -533,6 +537,42 @@ export function ContentStudioForm({ data }: { data: StudioData }) {
 
   const currentSignature = signatureFor(kind, title, slug, tags, techStack, statusValue, visibilityValue, fieldValues);
   const hasUnsavedChanges = currentSignature !== savedSignature;
+  const hasUnsavedWork = hasUnsavedChanges || hasPendingSafetyDraft;
+
+  function hasUnsavedChangesOrPending() {
+    return currentSignature !== savedSignature || hasPendingSafetyDraft;
+  }
+
+  useEffect(() => {
+    if (!hasUnsavedWork) return;
+    const beforeUnload = (event: BeforeUnloadEvent) => {
+      event.preventDefault();
+      event.returnValue = "";
+    };
+    const guardNavigation = (event: MouseEvent) => {
+      if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+      const link = (event.target as Element | null)?.closest("a[href]");
+      if (!link || link.hasAttribute("download") || link.getAttribute("target") === "_blank") return;
+      const destination = new URL((link as HTMLAnchorElement).href, window.location.href);
+      if (destination.origin !== window.location.origin || (destination.pathname === window.location.pathname && destination.search === window.location.search)) return;
+      if (!window.confirm("You have an unapplied or unsaved portfolio draft. Leave this editor and lose the current work?")) {
+        event.preventDefault();
+        event.stopImmediatePropagation();
+      }
+    };
+    window.addEventListener("beforeunload", beforeUnload);
+    document.addEventListener("click", guardNavigation, true);
+    return () => {
+      window.removeEventListener("beforeunload", beforeUnload);
+      document.removeEventListener("click", guardNavigation, true);
+    };
+  }, [hasUnsavedWork]);
+
+  function changeRecord(key: string) {
+    if (key === selectedKey || (hasUnsavedChangesOrPending() && !window.confirm("You have an unapplied or unsaved portfolio draft. Leave this record and lose the current work?"))) return;
+    setHasPendingSafetyDraft(false);
+    loadRecord(kind, key);
+  }
 
   async function publishProfileImage(profileImageUrl: string) {
     const nextFields = { ...fieldValues, profileImageUrl };
@@ -702,16 +742,29 @@ export function ContentStudioForm({ data }: { data: StudioData }) {
     }
   }
 
-  function applySafetyDraft(draft: { title: string; summary: string; tags: string[] }) {
+  function applySafetyDraft(draft: PortfolioDraft) {
+    if (draft.kind !== kind) return;
     setTitle(draft.title);
     if (!slug) setSlug(slugify(draft.title));
     setTags(draft.tags.join(", "));
-    const summaryField = kind === "blog" ? "excerpt" : "summary";
-    setFieldValues((current) => ({
-      ...current,
-      [summaryField]: draft.summary,
-      ...(kind === "blog" && !current.content ? { content: `## Overview\n\n${draft.summary}` } : {}),
-    }));
+    if (draft.kind === "project" && draft.techStack.length) setTechStack(draft.techStack.join(", "));
+    setFieldValues((current) => {
+      const next = { ...current };
+      if (draft.kind === "project") {
+        Object.assign(next, { subtitle: draft.subtitle, summary: draft.summary, description: draft.description, businessImpact: draft.businessImpact });
+        if (draft.metrics.length) next.metricsJson = JSON.stringify(draft.metrics, null, 2);
+        const architectureCanvas = parseJsonField<ArchitectureCanvasValue>(current.architectureCanvasJson, { layers: [], principles: [], riskControls: [] });
+        for (const group of ["layers", "principles", "riskControls"] as const) if (draft.architectureCanvas[group].length) architectureCanvas[group] = draft.architectureCanvas[group];
+        if (Object.values(draft.architectureCanvas).some((items) => items.length)) next.architectureCanvasJson = JSON.stringify(architectureCanvas, null, 2);
+      } else if (draft.kind === "case-study") Object.assign(next, { summary: draft.summary, problem: draft.problem, context: draft.context, approach: draft.approach, businessValue: draft.businessValue });
+      else if (draft.kind === "experiment") {
+        Object.assign(next, { summary: draft.summary, hypothesis: draft.hypothesis, method: draft.method, findings: draft.findings, nextStep: draft.nextStep });
+        if (draft.metrics.length) next.metricsJson = JSON.stringify(draft.metrics, null, 2);
+      } else if (draft.kind === "blog") Object.assign(next, { excerpt: draft.excerpt, content: draft.content, seoTitle: draft.seoTitle, seoSummary: draft.seoSummary });
+      else if (draft.kind === "dashboard") next.summary = draft.summary;
+      return next;
+    });
+    setHasPendingSafetyDraft(false);
     setMessage("Safety-reviewed draft applied. Edit it, verify every claim, then save when ready.");
   }
 
@@ -736,7 +789,7 @@ export function ContentStudioForm({ data }: { data: StudioData }) {
           <span className="text-sm font-medium">Record</span>
           <select
             value={selectedKey}
-            onChange={(event) => loadRecord(kind, event.target.value)}
+            onChange={(event) => changeRecord(event.target.value)}
             className="mt-2 h-11 w-full rounded-md border hairline bg-[var(--panel-strong)] px-3"
           >
             {!["site-profile", "document"].includes(kind) ? <option value="new">Create new {kindLabels[kind].toLowerCase()}</option> : null}
@@ -847,8 +900,9 @@ export function ContentStudioForm({ data }: { data: StudioData }) {
 
       {(["project", "case-study", "experiment", "blog", "dashboard"] as EditableKind[]).includes(kind) ? (
         <PortfolioSafetyReview
-          kind={kind as "project" | "case-study" | "experiment" | "blog" | "dashboard"}
+          kind={kind as PortfolioReviewKind}
           onApply={applySafetyDraft}
+          onPendingChange={setHasPendingSafetyDraft}
         />
       ) : null}
 
@@ -1074,7 +1128,7 @@ export function ContentStudioForm({ data }: { data: StudioData }) {
       ) : null}
 
       <div className="flex flex-col items-stretch gap-3 sm:flex-row sm:items-center sm:justify-between">
-        {message ? <p className="text-sm text-[var(--muted)]" aria-live="polite">{message}</p> : <p className="text-sm text-[var(--muted)]">No unsaved changes.</p>}
+        {message ? <p className="text-sm text-[var(--muted)]" aria-live="polite">{message}</p> : hasPendingSafetyDraft ? null : <p className="text-sm text-[var(--muted)]">No unsaved changes.</p>}
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
           {!["site-profile", "document"].includes(kind) && selectedKey !== "new" ? (
             <button

@@ -1,6 +1,22 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { redactPortfolioSource, reviewPortfolioSource } from "./portfolio-safety";
+import { portfolioSafetyPrompt, redactPortfolioSource, reviewPortfolioSource } from "./portfolio-safety";
+
+function projectDraft() {
+  return {
+    kind: "project" as const,
+    title: "A retrieval support workflow",
+    subtitle: "A reviewable system for support teams",
+    summary: "Built a retrieval workflow that surfaces useful prior resolutions for support teams.",
+    description: "The workflow retrieves relevant source material and presents grounded suggestions for operator review.",
+    businessImpact: "Operators can inspect grounded guidance before responding.",
+    techStack: ["TypeScript"],
+    metrics: [],
+    architectureCanvas: { layers: ["Retrieval", "Review"], principles: ["Ground responses in sources"], riskControls: ["Human review"] },
+    tags: ["RAG", "Workflow design"],
+    reviewNotes: ["Confirm the public wording."],
+  };
+}
 
 test("redacts direct identifiers and owner-marked organization terms before an AI review", () => {
   const result = redactPortfolioSource(
@@ -18,6 +34,7 @@ test("keeps a generated draft editable but strips an owner-marked company name f
       provider: "GEMINI" as const,
       model: "test-model",
       value: {
+        ...projectDraft(),
         title: "Acme Labs retrieval workflow",
         summary: "Built a retrieval workflow for Acme Labs support teams that surfaces prior resolutions.",
         tags: ["RAG", "Acme Labs"],
@@ -26,6 +43,7 @@ test("keeps a generated draft editable but strips an owner-marked company name f
       text: "",
     }),
   );
+  if (review.draft.kind !== "project") throw new Error("Expected project draft");
   assert.doesNotMatch(`${review.draft.title} ${review.draft.summary} ${review.draft.tags.join(" ")}`, /Acme Labs/i);
   assert.equal(review.requiresOwnerReview, true);
 });
@@ -35,6 +53,7 @@ test("redacts, deduplicates, and caps provider arrays before validating the fina
     { source: "A technical workflow using retrieval and observability for safer support.", kind: "project", restrictedTerms: ["Acme Labs"] },
     async (_prompt, schema) => {
       const value = {
+        ...projectDraft(),
         title: "A retrieval support workflow",
         summary: "Built a retrieval workflow that surfaces useful prior resolutions for support teams.",
         tags: ["RAG", "Acme Labs", "Acme Labs", "distributed systems", "observability", "data systems", "privacy"],
@@ -48,4 +67,117 @@ test("redacts, deduplicates, and caps provider arrays before validating the fina
   assert.deepEqual(review.draft.tags, ["RAG", "[redacted organization detail]", "distributed systems", "observability", "data systems"]);
   assert.equal(review.draft.reviewNotes.length, 5);
   assert.doesNotMatch(JSON.stringify(review.draft), /Acme Labs/i);
+});
+
+test("extracts the complete field structure for each portfolio kind", async () => {
+  const drafts = [
+    {
+      kind: "project",
+      title: "Grounded support workflow",
+      subtitle: "A reviewable retrieval system for support teams",
+      summary: "Built a retrieval workflow that gives support teams grounded, reviewable guidance from verified knowledge sources.",
+      description: "## Problem\nSupport operators needed reliable context.\n\n## System\nThe workflow retrieves source material, assembles evidence, and presents suggestions for human review.",
+      businessImpact: "Operators can review grounded guidance before responding, reducing unsupported answers in the described workflow.",
+      techStack: ["TypeScript", "PostgreSQL"],
+      metrics: [{ label: "Verified sources", value: "24 sources" }],
+      architectureCanvas: { layers: ["Source intake", "Retrieval", "Operator review"], principles: ["Ground responses in sources"], riskControls: ["Human review before sending"] },
+      tags: ["RAG", "Workflow design"],
+      reviewNotes: ["Verify the claimed source count before publishing."],
+    },
+    {
+      kind: "case-study",
+      title: "Support workflow case study",
+      summary: "A case study of improving how support operators find and review relevant guidance.",
+      problem: "Operators lacked a reliable way to find relevant prior resolutions.",
+      context: "The team used existing support records and knowledge sources.",
+      approach: "A retrieval flow assembled matching context for a human reviewer.",
+      businessValue: "The workflow made suggested responses easier to inspect before use.",
+      tags: ["Retrieval"],
+      reviewNotes: ["Confirm the outcome with the project owner."],
+    },
+    {
+      kind: "experiment",
+      title: "Retrieval quality experiment",
+      summary: "An experiment testing whether retrieval can improve grounded support guidance.",
+      hypothesis: "Providing relevant source context will make suggestions easier to verify.",
+      method: "Compare the retrieved context with the source material used by reviewers.",
+      findings: "The available notes describe a human review step but provide no measured results.",
+      nextStep: "Measure retrieval relevance on an approved evaluation set.",
+      metrics: [],
+      tags: ["Evaluation"],
+      reviewNotes: ["Add measured findings before presenting quantitative claims."],
+    },
+    {
+      kind: "blog",
+      title: "Designing grounded support workflows",
+      excerpt: "A practical look at retrieving evidence and keeping a human review step in AI support workflows.",
+      content: "## Start with the source\n\nA grounded workflow should retrieve material that reviewers can inspect.\n\n## Keep review visible\n\nThe operator should be able to verify guidance before it is used.",
+      seoTitle: "Grounded AI Support Workflow Design",
+      seoSummary: "Learn how source retrieval and human review can make AI support workflows easier to inspect.",
+      tags: ["AI systems"],
+      reviewNotes: ["Review the article for claims beyond the supplied notes."],
+    },
+    {
+      kind: "dashboard",
+      title: "Support workflow dashboard",
+      summary: "A dashboard for reviewing retrieval coverage and operator feedback across the support workflow.",
+      tags: ["Analytics"],
+      reviewNotes: ["Add a public embed URL manually if one is available."],
+    },
+  ] as const;
+
+  for (const value of drafts) {
+    const kind = value.kind;
+    const review = await reviewPortfolioSource(
+      { source: "A source description with enough grounded technical detail for a complete public draft.", kind },
+      async (prompt, schema) => {
+        const parsed = schema.parse(value);
+        assert.deepEqual(parsed, value);
+        assert.match(prompt.system, new RegExp(kind === "project" ? "architecture" : kind === "case-study" ? "business value" : kind === "experiment" ? "hypothesis" : kind === "blog" ? "article" : "dashboard", "i"));
+        return { provider: "GEMINI" as const, model: "test-model", value: parsed, text: "" };
+      },
+    );
+
+    assert.equal(review.draft.kind, kind);
+    assert.deepEqual(Object.keys(review.draft).sort(), Object.keys(value).sort());
+  }
+  assert.match(portfolioSafetyPrompt("project"), /overview[\s\S]*impact[\s\S]*metrics[\s\S]*architecture/i);
+});
+
+test("redacts nested project fields and caps every structured list before final validation", async () => {
+  const value = {
+    kind: "project",
+    title: "Grounded support workflow",
+    subtitle: "A reviewable retrieval system for support teams",
+    summary: "Built a retrieval workflow that gives support teams grounded, reviewable guidance from verified knowledge sources.",
+    description: "The Acme Labs workflow retrieves source material and presents grounded suggestions for operator review.",
+    businessImpact: "Operators can review grounded guidance before responding, reducing unsupported answers in the described workflow.",
+    techStack: ["TypeScript", "PostgreSQL", "Python", "FastAPI", "React", "Next.js", "Redis", "Neon", "Prisma", "Docker", "Kubernetes", "OpenTelemetry", "Playwright"],
+    metrics: ["one", "two", "three", "four", "five", "six", "seven"].map((value) => ({ label: `Metric ${value} Acme Labs`, value: `${value} source-backed result` })),
+    architectureCanvas: {
+      layers: Array.from({ length: 10 }, (_, index) => `Acme Labs stage ${index + 1}`),
+      principles: Array.from({ length: 10 }, (_, index) => `Design principle ${index + 1}`),
+      riskControls: Array.from({ length: 10 }, (_, index) => `Risk control ${index + 1}`),
+    },
+    tags: ["RAG", "AI systems", "Support", "Evaluation", "Workflow", "Retrieval"],
+    reviewNotes: ["Confirm the source list.", "Check the system sequence.", "Verify the stated impact.", "Review public wording.", "Confirm ownership.", "Check for missing evidence."],
+  };
+  const review = await reviewPortfolioSource(
+    { source: "A technical workflow using retrieval, source evidence, and operator review.", kind: "project", restrictedTerms: ["Acme Labs"] },
+    async (_prompt, schema) => {
+      const parsed = schema.parse(value);
+      assert.deepEqual(parsed, value);
+      return { provider: "GEMINI" as const, model: "test-model", value: parsed, text: "" };
+    },
+  );
+
+  assert.doesNotMatch(JSON.stringify(review.draft), /Acme Labs/i);
+  assert.equal(review.draft.tags.length, 5);
+  if (review.draft.kind !== "project") throw new Error("Expected project draft");
+  assert.equal(review.draft.techStack.length, 12);
+  assert.equal(review.draft.metrics.length, 5);
+  assert.equal(review.draft.architectureCanvas.layers.length, 8);
+  assert.equal(review.draft.architectureCanvas.principles.length, 8);
+  assert.equal(review.draft.architectureCanvas.riskControls.length, 8);
+  assert.equal(review.draft.reviewNotes.length, 5);
 });

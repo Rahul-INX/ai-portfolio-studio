@@ -27,6 +27,32 @@ function projectPayload(slug: string, title = "Temporary CMS verification projec
   };
 }
 
+function portfolioSafetyResult() {
+  return {
+    draft: {
+      kind: "project",
+      title: "Retrieval workflow for support operations",
+      subtitle: "Grounded guidance for support operators",
+      summary: "Built a retrieval-assisted workflow that turns incoming support context into structured, reviewable guidance.",
+      description: "## Problem\n\nSupport operators needed relevant prior context.\n\n## Approach\n\nThe workflow retrieves source-backed guidance and keeps a human review step before a response is used.",
+      businessImpact: "Operators can inspect grounded guidance before responding, reducing unsupported answers in the described workflow.",
+      techStack: ["TypeScript", "PostgreSQL"],
+      metrics: [{ label: "Verified sources", value: "24 sources" }],
+      architectureCanvas: {
+        layers: ["Source intake", "Retrieval", "Operator review"],
+        principles: ["Ground responses in evidence"],
+        riskControls: ["Require human review before sending"],
+      },
+      tags: ["RAG", "Python", "Workflow design"],
+      reviewNotes: ["Confirm the source count and outcome before publishing."],
+    },
+    provider: "GEMINI",
+    model: "test-model",
+    findings: [{ type: "redacted", label: "owner-marked term: Acme Labs" }],
+    requiresOwnerReview: true,
+  };
+}
+
 async function authenticate(context: BrowserContext, role: string) {
   const token = await encode({
     secret: authSecret,
@@ -133,18 +159,7 @@ test("an admin can create and manually apply a publish-safety draft without savi
   await page.route("**/api/admin/portfolio-safety", async (route) => {
     await route.fulfill({
       contentType: "application/json",
-      body: JSON.stringify({
-        draft: {
-          title: "Retrieval workflow for support operations",
-          summary: "Built a retrieval-assisted workflow that turns incoming support context into structured, reviewable guidance. The design focused on grounded responses, clear handoff points, and reliable operator review.",
-          tags: ["RAG", "Python", "Workflow design"],
-          reviewNotes: ["Confirm the summary does not imply unverified production scale."],
-        },
-        provider: "GEMINI",
-        model: "test-model",
-        findings: [{ type: "redacted", label: "owner-marked term: Acme Labs" }],
-        requiresOwnerReview: true,
-      }),
+      body: JSON.stringify(portfolioSafetyResult()),
     });
   });
 
@@ -154,12 +169,148 @@ test("an admin can create and manually apply a publish-safety draft without savi
   await page.getByLabel("Paste working notes").fill("At Acme Labs, I built a retrieval workflow for internal support requests. It used company knowledge and ticket history to prepare grounded suggestions for operators, with a human review step before anything was sent.");
   await page.getByLabel("Organization/client/product terms to remove").fill("Acme Labs");
   await page.getByRole("checkbox", { name: /I have removed material/ }).check();
+  await page.getByText("Use an image URL instead").click();
+  const imageUrl = page.locator('input[placeholder="https://... or /api/files/..."]');
+  await imageUrl.fill("/api/files/owner-selected-image");
   await page.getByRole("button", { name: "Create safe draft" }).click();
-  await expect(page.getByText("Draft ready. Review it before applying or saving.")).toBeVisible();
+  await expect(page.getByText("Complete draft ready. Review it before applying or saving.")).toBeVisible();
+  await expect(page.getByText("Architecture", { exact: true })).toBeVisible();
   await page.getByRole("button", { name: "Use this draft in the editor" }).click();
   await expect(page.getByLabel("Title", { exact: true })).toHaveValue("Retrieval workflow for support operations");
+  await expect(page.getByLabel("Subtitle")).toHaveValue("Grounded guidance for support operators");
+  const markdownEditors = page.locator(".markdown-editor textarea");
+  await expect(markdownEditors.nth(0)).toHaveValue(/Built a retrieval-assisted workflow/);
+  await expect(markdownEditors.nth(1)).toHaveValue(/Support operators needed relevant prior context/);
+  await expect(markdownEditors.nth(2)).toHaveValue(/Operators can inspect grounded guidance/);
+  await expect(page.getByLabel("Tech stack, comma separated")).toHaveValue("TypeScript, PostgreSQL");
   await expect(page.getByLabel("Tags, comma separated")).toHaveValue("RAG, Python, Workflow design");
+  await expect(page.getByLabel("Label").first()).toHaveValue("Verified sources");
+  await expect(page.getByLabel("Value").first()).toHaveValue("24 sources");
+  await expect(page.getByRole("textbox", { name: "System layers item 1" })).toHaveValue("Source intake");
+  await expect(page.getByRole("textbox", { name: "Design principles item 1" })).toHaveValue("Ground responses in evidence");
+  await expect(page.getByRole("textbox", { name: "Risk controls item 1" })).toHaveValue("Require human review before sending");
+  await expect(imageUrl).toHaveValue("/api/files/owner-selected-image");
   await expect(page.getByText("Safety-reviewed draft applied.")).toBeVisible();
+});
+
+test("an admin sees and can retry the disabled generating state", async ({ context, page }) => {
+  await authenticate(context, "ADMIN");
+  let release!: () => void;
+  const held = new Promise<void>((resolve) => { release = resolve; });
+  await page.route("**/api/admin/portfolio-safety", async (route) => {
+    await held;
+    await route.fulfill({ contentType: "application/json", body: JSON.stringify(portfolioSafetyResult()) });
+  });
+
+  await page.goto("/admin/new-project?kind=project&record=new");
+  await page.getByLabel("Paste working notes").fill("A sufficiently detailed technical description of a retrieval system, its components, evidence boundaries, and operator review workflow.");
+  await page.getByLabel("Organization/client/product terms to remove").fill("Acme Labs");
+  await page.getByRole("checkbox", { name: /I have removed material/ }).check();
+  await page.getByRole("button", { name: "Create safe draft" }).click();
+
+  try {
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await expect(page.getByRole("status").filter({ hasText: "Draft is generating" })).toBeVisible();
+    await expect(page.locator('fieldset[aria-busy="true"]')).toHaveCount(1);
+    await expect(page.getByLabel("Paste working notes")).toBeDisabled();
+    await expect(page.getByLabel("Organization/client/product terms to remove")).toBeDisabled();
+    await expect(page.getByRole("checkbox", { name: /I have removed material/ })).toBeDisabled();
+    await expect(page.locator('input[type="file"]').first()).toBeDisabled();
+    await expect(page.getByRole("button", { name: "Save editable content" })).toHaveCount(0);
+    await expect(page.locator(".animate-spin")).toBeVisible();
+    await expect(page.locator(".animate-spin")).toHaveCSS("animation-name", "none");
+  } finally {
+    release();
+  }
+
+  await expect(page.getByText("Complete draft ready. Review it before applying or saving.")).toBeVisible();
+  await expect(page.getByLabel("Paste working notes")).toBeEnabled();
+});
+
+test("an admin is warned before losing an unapplied or unsaved draft", async ({ context, page }) => {
+  await authenticate(context, "ADMIN");
+  await page.route("**/api/admin/portfolio-safety", async (route) => {
+    await route.fulfill({ contentType: "application/json", body: JSON.stringify(portfolioSafetyResult()) });
+  });
+  await page.route("**/api/content", async (route) => {
+    if (route.request().method() === "POST") {
+      await route.fulfill({ status: 201, contentType: "application/json", body: JSON.stringify({ item: { id: "mock-project" } }) });
+      return;
+    }
+    await route.continue();
+  });
+
+  await page.goto("/admin/new-project?kind=project&record=new");
+  await page.getByLabel("Paste working notes").fill("A sufficiently detailed technical description of a retrieval system and its operator review workflow.");
+  await page.getByLabel("Organization/client/product terms to remove").fill("Acme Labs");
+  await page.getByRole("checkbox", { name: /I have removed material/ }).check();
+  await page.getByRole("button", { name: "Create safe draft" }).click();
+  await expect(page.getByText("Complete draft ready. Review it before applying or saving.")).toBeVisible();
+
+  let message = "";
+  page.once("dialog", async (dialog) => { message = dialog.message(); await dialog.dismiss(); });
+  await page.getByLabel("Editable area").selectOption("blog");
+  await expect(page).toHaveURL(/\/admin\/new-project/);
+  expect(message).toMatch(/unsaved/i);
+  await expect(page.getByLabel("Editable area")).toHaveValue("project");
+  await expect(page.getByRole("button", { name: "Use this draft in the editor" })).toBeVisible();
+
+  await page.getByRole("button", { name: "Use this draft in the editor" }).click();
+  page.once("dialog", async (dialog) => { message = dialog.message(); await dialog.dismiss(); });
+  await page.getByRole("link", { name: "Home" }).click();
+  await expect(page).toHaveURL(/\/admin\/new-project/);
+  expect(message).toMatch(/unsaved/i);
+  await expect(page.getByLabel("Title", { exact: true })).toHaveValue("Retrieval workflow for support operations");
+
+  await page.getByRole("button", { name: "Save editable content" }).click();
+  await expect(page.getByText("Saved and published.")).toBeVisible();
+  let promptedAfterSave = false;
+  page.once("dialog", async (dialog) => { promptedAfterSave = true; await dialog.dismiss(); });
+  await page.getByRole("link", { name: "Home" }).click();
+  await expect(page).toHaveURL(/\/$/);
+  expect(promptedAfterSave).toBe(false);
+});
+
+test("an admin can apply complete case study, experiment, blog, and dashboard drafts", async ({ context, page }) => {
+  await authenticate(context, "ADMIN");
+  const drafts = {
+    "case-study": { kind: "case-study", title: "Support workflow case study", summary: "A case study of improving how support operators find and review relevant guidance.", problem: "Operators lacked a reliable way to find relevant prior resolutions.", context: "The team used existing support records and knowledge sources.", approach: "A retrieval flow assembled matching context for a human reviewer.", businessValue: "The workflow made suggested responses easier to inspect before use.", tags: ["Retrieval"], reviewNotes: ["Confirm the outcome with the project owner."] },
+    experiment: { kind: "experiment", title: "Retrieval quality experiment", summary: "An experiment testing whether retrieval can improve grounded support guidance.", hypothesis: "Providing relevant source context will make suggestions easier to verify.", method: "Compare retrieved context with the source material used by reviewers.", findings: "The available notes describe review but provide no measured results.", nextStep: "Measure relevance on an approved evaluation set.", metrics: [], tags: ["Evaluation"], reviewNotes: ["Add measured findings before publishing."] },
+    blog: { kind: "blog", title: "Designing grounded support workflows", excerpt: "A practical look at retrieving evidence and keeping human review visible in AI support workflows.", content: "## Start with the source\n\nA grounded workflow retrieves material reviewers can inspect.\n\n## Keep review visible\n\nOperators should verify guidance before it is used.", seoTitle: "Grounded AI Support Workflow Design", seoSummary: "Learn how source retrieval and human review make AI support workflows easier to inspect.", tags: ["AI systems"], reviewNotes: ["Review the article for claims beyond the supplied notes."] },
+    dashboard: { kind: "dashboard", title: "Support workflow dashboard", summary: "A dashboard for reviewing retrieval coverage and operator feedback across a support workflow.", tags: ["Analytics"], reviewNotes: ["Add an embed URL manually if one is available."] },
+  } as const;
+  let selectedKind: keyof typeof drafts = "case-study";
+  await page.route("**/api/admin/portfolio-safety", async (route) => {
+    await route.fulfill({ contentType: "application/json", body: JSON.stringify({ draft: drafts[selectedKind], provider: "GEMINI", model: "test-model", findings: [], requiresOwnerReview: true }) });
+  });
+  page.on("dialog", (dialog) => dialog.accept());
+
+  await page.goto("/admin/new-project?kind=project&record=new");
+  for (const kind of Object.keys(drafts) as Array<keyof typeof drafts>) {
+    selectedKind = kind;
+    await page.getByLabel("Editable area").selectOption(kind);
+    await page.getByLabel("Paste working notes").fill("Source notes describe the workflow, its intended users, approach, and evidence limits for a complete public draft.");
+    await page.getByRole("checkbox", { name: /I have removed material/ }).check();
+    await page.getByRole("button", { name: "Create safe draft" }).click();
+    await expect(page.getByText("Complete draft ready. Review it before applying or saving.")).toBeVisible();
+    await page.getByRole("button", { name: "Use this draft in the editor" }).click();
+    await expect(page.getByLabel("Title", { exact: true })).toHaveValue(drafts[kind].title);
+    const markdownEditors = page.locator(".markdown-editor textarea");
+    if (kind === "case-study") {
+      await expect(markdownEditors.nth(0)).toHaveValue(drafts[kind].summary);
+      await expect(markdownEditors.nth(4)).toHaveValue(drafts[kind].businessValue);
+    } else if (kind === "experiment") {
+      await expect(markdownEditors.nth(0)).toHaveValue(drafts[kind].summary);
+      await expect(markdownEditors.nth(4)).toHaveValue(drafts[kind].nextStep);
+    } else if (kind === "blog") {
+      await expect(page.getByLabel("Excerpt")).toHaveValue(drafts[kind].excerpt);
+      await expect(markdownEditors.nth(0)).toHaveValue(drafts[kind].content);
+      await expect(page.getByLabel("SEO title")).toHaveValue(drafts[kind].seoTitle);
+      await expect(page.getByLabel("SEO summary")).toHaveValue(drafts[kind].seoSummary);
+    } else {
+      await expect(markdownEditors.nth(0)).toHaveValue(drafts[kind].summary);
+    }
+  }
 });
 
 test("an admin can inspect a retained Job Fit JD and its saved assessment", async ({ context, page }) => {
