@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { Check, Pencil, X } from "lucide-react";
+import { AiTextRefineButton } from "@/components/ai-text-refine-button";
 
 type InlineTextEditorProps = {
   label: string;
@@ -16,6 +17,7 @@ export function InlineTextEditor({ label, value, multiline = false, disabled = f
   const [draft, setDraft] = useState(value);
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState("");
+  const [refining, setRefining] = useState(false);
 
   async function handleSave() {
     setSaving(true);
@@ -55,15 +57,20 @@ export function InlineTextEditor({ label, value, multiline = false, disabled = f
   return (
     <div className="rounded-lg border border-[var(--line-strong)] bg-[var(--panel-strong)] p-3 shadow-[var(--shadow-raised)]">
       {multiline ? (
+        <>
+        <div className="mb-2 flex justify-end"><AiTextRefineButton label={label} value={draft} onRefined={setDraft} onBusyChange={setRefining} /></div>
         <textarea
           value={draft}
+          disabled={refining || saving}
           onChange={(event) => setDraft(event.target.value)}
           rows={4}
           className="w-full rounded-md border hairline bg-[var(--panel)] px-3 py-2 text-sm outline-none focus:border-[var(--accent)]"
         />
+        </>
       ) : (
         <input
           value={draft}
+          disabled={saving}
           onChange={(event) => setDraft(event.target.value)}
           className="h-11 w-full rounded-md border hairline bg-[var(--panel)] px-3 outline-none focus:border-[var(--accent)]"
         />
@@ -72,7 +79,7 @@ export function InlineTextEditor({ label, value, multiline = false, disabled = f
         <button
           type="button"
           onClick={handleSave}
-          disabled={saving}
+          disabled={saving || refining}
           className="inline-flex h-9 items-center gap-1.5 rounded-md bg-[var(--foreground)] px-3 text-xs font-semibold text-[var(--background)] disabled:opacity-50"
         >
           <Check aria-hidden className="h-3.5 w-3.5" />
@@ -81,6 +88,7 @@ export function InlineTextEditor({ label, value, multiline = false, disabled = f
         <button
           type="button"
           onClick={() => setOpen(false)}
+          disabled={refining || saving}
           className="inline-flex h-9 items-center gap-1.5 rounded-md border hairline px-3 text-xs font-medium"
         >
           <X aria-hidden className="h-3.5 w-3.5" />
