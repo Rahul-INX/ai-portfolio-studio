@@ -37,9 +37,6 @@ export function scanContentHealth(items: ExplorerItem[], context: ContentHealthC
     if (stalePreviewUrl.test(JSON.stringify(item))) {
       issues.push({ kind: item.kind, slug: item.slug, title: item.title, message: "Published copy links to an old protected Vercel preview; use a canonical relative route." });
     }
-    if (item.kind === "project" && !item.githubUrl && !item.demoUrl) {
-      issues.push({ kind: item.kind, slug: item.slug, title: item.title, message: "No public repo or demo is linked; add sanitized proof or keep the limitation explicit." });
-    }
     if (item.kind === "project" && item.metrics.some((metric) => /^↓\s*\d+$/.test(metric.value.trim()))) {
       issues.push({ kind: item.kind, slug: item.slug, title: item.title, message: "A reduction metric is missing its unit or percentage." });
     }

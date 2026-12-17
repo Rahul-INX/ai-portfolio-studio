@@ -1,0 +1,44 @@
+{
+  "expectedLocalBaselineSha256": "b121af4ceb50fc0d025f7c9157175dceb2aa5eae3d0d064b46f857964f0fdb44",
+  "skillsToAdd": [
+    { "name": "LlamaIndex", "category": "GenAI", "level": null, "weight": null },
+    { "name": "Hugging Face", "category": "Machine Learning", "level": null, "weight": null },
+    { "name": "AI Observability", "category": "AI Engineering", "level": null, "weight": null }
+  ],
+  "projectUpdates": {
+    "ticket-support-system-rag": {
+      "metrics": [
+        { "label": "Tickets processed", "value": "90K+", "accent": true },
+        { "label": "Resolution time", "value": "30% lower" },
+        { "label": "Turnaround", "value": "20% faster" }
+      ]
+    },
+    "ai-resume-matcher-platform": {
+      "metrics": [
+        { "label": "Parsing accuracy", "value": "50% higher", "accent": true },
+        { "label": "Match quality", "value": "25% improved" },
+        { "label": "Resumes evaluated", "value": "6,200+" },
+        { "label": "Scoring time", "value": "Under 10 seconds" }
+      ]
+    },
+    "askmax-document-rag": { "metrics": [] },
+    "cognitut-knowledge-tutoring-system": {
+      "description": "## System\n\nBuilt a Streamlit tutoring experience using a RAG pipeline over syllabus and reference-book materials. Students can ask questions and receive context-aware responses based on those sources.\n\n![High-level architecture diagram](/api/media/cmtr47c2c0002hdsbpun3u1xo)\n\n## Tools and planned extensions\n\nUsed LangChain, vector search, and Llama-2/Mistral. Cognitive analytics and Bloom's Taxonomy segmentation were proposed as future phases.",
+      "imageUrl": "/api/media/cmtr47c2c0002hdsbpun3u1xo"
+    },
+    "wind-speed-prediction-leap-green": {
+      "summary": "A collaborative wind-speed forecasting project using raw turbine sensor data with nearly 30% missing values.",
+      "description": "## Data and approach\n\nWorked with wind speed, direction, ambient temperature, and generated-power measurements. Prepared noisy turbine data with nearly 30% missing values and engineered a machine-learning model.\n\n## Outcome\n\nEstablished a preprocessing pipeline for raw turbine feeds to support wind-speed forecasting.",
+      "businessImpact": "Built a preprocessing pipeline for noisy turbine measurements with **nearly 30% missing values**, establishing a more reliable baseline for wind-speed forecasting.",
+      "metrics": [
+        { "label": "Missing values", "value": "Nearly 30%", "accent": true },
+        { "label": "Focus", "value": "Wind power forecasting" }
+      ]
+    }
+  },
+  "timelineUpdates": {
+    "cmq2uo2he0017u690izx6pbat": "Focused on building GenAI applications and systems, retrieval quality, structured extraction, RBAC-aware tools, and production-minded workflows.\n\nSelected projects include:\n\n- [Freshdesk AI-Assisted Ticket Resolution](/project/ticket-support-system-rag)\n- [Illustrated User Manuals Chatbot](/project/askmax-document-rag)\n- [AI-First Resume Matcher](/project/ai-resume-matcher-platform)",
+    "cmq2uo2he0015u690wmjnqdfy": "- Built applied ML projects, including wind-speed prediction with missing-value preprocessing and TensorFlow-based text emotion recognition.\n\n- Built Cognitut, a study chatbot that answers questions from syllabi and reference books.\n\n- Received an invitation for a software (AI, ML, Python) industrial internship opportunity with Protowiz Private Limited, dated March 9, 2024.\n\n![Protowiz internship invitation letter, dated March 9, 2024](/api/media/cmtu29d0t000004jxb5bxmedp)"
+  },
+  "profileUpdate": { "heroSummary": "Predicting the future isn’t magic; it’s artificial intelligence ✨." }
+}

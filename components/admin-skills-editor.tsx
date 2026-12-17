@@ -28,7 +28,7 @@ export function AdminSkillsEditor({ initialSkills, initialSelected, initialCreat
   const focusNewSkill = useRef(false);
   const [skills, setSkills] = useState(() => {
     const current = toDrafts(initialSkills);
-    return initialCreate ? [{ clientKey: "new-initial", name: "", category: "", level: 1, weight: 1 }, ...current] : current;
+    return initialCreate ? [{ clientKey: "new-initial", name: "", category: "", level: null, weight: null }, ...current] : current;
   });
   const [savedSkills, setSavedSkills] = useState(() => toDrafts(initialSkills));
   const [selectedKey, setSelectedKey] = useState(() => initialCreate ? "new-initial" : initialSkillKey(initialSkills, initialSelected));
@@ -74,14 +74,14 @@ export function AdminSkillsEditor({ initialSkills, initialSelected, initialCreat
     if (readOnly) return;
     if (hasUnsavedChanges && !window.confirm("Discard your unsaved skill changes?")) return;
     const base = hasUnsavedChanges ? savedSkills : skills;
-    const skill: DraftSkill = { clientKey: `new-${Date.now()}`, name: "", category: "", level: 1, weight: 1 };
+    const skill: DraftSkill = { clientKey: `new-${Date.now()}`, name: "", category: "", level: null, weight: null };
     focusNewSkill.current = true;
     setSkills([skill, ...base]);
     setSelectedKey(skill.clientKey);
     setMessage("Unsaved changes.");
   }
 
-  function updateSelected(field: "name" | "category" | "level" | "weight", value: string | number) {
+  function updateSelected(field: "name" | "category" | "level" | "weight", value: string | number | null) {
     if (!selected) return;
     setSkills((current) => current.map((skill) => skill.clientKey === selected.clientKey ? { ...skill, [field]: value } : skill));
     setMessage("Unsaved changes.");
@@ -137,7 +137,7 @@ export function AdminSkillsEditor({ initialSkills, initialSelected, initialCreat
                     <span className="block truncate text-sm font-medium">{skill.name || "New skill"}</span>
                     <span className="mt-1 block truncate text-xs text-[var(--muted)]">{skill.category || "No category"}</span>
                   </span>
-                  <span className="shrink-0 rounded-full border hairline px-2 py-1 font-mono text-xs text-[var(--muted)]">{skill.level}/100</span>
+                  <span className="shrink-0 rounded-full border hairline px-2 py-1 font-mono text-xs text-[var(--muted)]">{skill.level === null ? "Unrated" : `Level ${skill.level}`}</span>
                 </button>
               </li>
             ))}
@@ -167,14 +167,14 @@ export function AdminSkillsEditor({ initialSkills, initialSelected, initialCreat
                   <input aria-label="Category" required minLength={2} value={selected.category} onChange={(event) => updateSelected("category", event.target.value)} className="mt-2 h-11 w-full rounded-md border hairline bg-[var(--panel-strong)] px-3 outline-none focus:border-[var(--accent)]" />
                 </label>
                 <label className="min-w-0">
-                  <span className="text-sm font-semibold">Level</span>
-                  <span className="mt-1 block text-xs leading-5 text-[var(--muted)]">Proficiency signal used in AI-readable portfolio context (1–100).</span>
-                  <input aria-label="Level" type="number" min={1} max={100} step={1} value={selected.level} onChange={(event) => updateSelected("level", Number(event.target.value))} className="mt-2 h-11 w-full rounded-md border hairline bg-[var(--panel-strong)] px-3 outline-none focus:border-[var(--accent)]" />
+                  <span className="text-sm font-semibold">AI proficiency signal</span>
+                  <span className="mt-1 block text-xs leading-5 text-[var(--muted)]">Optional owner-set proficiency signal (1–100); leave blank until calibrated. It is not a verified test score.</span>
+                  <input aria-label="Level" type="number" min={1} max={100} step={1} value={selected.level ?? ""} onChange={(event) => updateSelected("level", event.target.value === "" ? null : Number(event.target.value))} className="mt-2 h-11 w-full rounded-md border hairline bg-[var(--panel-strong)] px-3 outline-none focus:border-[var(--accent)]" />
                 </label>
                 <label className="min-w-0">
                   <span className="text-sm font-semibold">AI priority</span>
-                  <span className="mt-1 block text-xs leading-5 text-[var(--muted)]">How strongly portfolio AI and Job Fit should consider this skill (1–10).</span>
-                  <input aria-label="AI priority" type="number" min={1} max={10} step={1} value={selected.weight} onChange={(event) => updateSelected("weight", Number(event.target.value))} className="mt-2 h-11 w-full rounded-md border hairline bg-[var(--panel-strong)] px-3 outline-none focus:border-[var(--accent)]" />
+                  <span className="mt-1 block text-xs leading-5 text-[var(--muted)]">Optional AI priority (1–10); leave blank until you set its relative importance.</span>
+                  <input aria-label="AI priority" type="number" min={1} max={10} step={1} value={selected.weight ?? ""} onChange={(event) => updateSelected("weight", event.target.value === "" ? null : Number(event.target.value))} className="mt-2 h-11 w-full rounded-md border hairline bg-[var(--panel-strong)] px-3 outline-none focus:border-[var(--accent)]" />
                 </label>
               </div>
 

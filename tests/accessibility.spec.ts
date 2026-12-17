@@ -7,7 +7,7 @@ const pages = [
   "/explorer",
   "/job-fit",
   "/timeline",
-  "/project/dynamic-resume-matcher",
+  "/project/ai-resume-matcher-platform",
   "/case-study/rag-systems-from-demo-to-operations",
   "/experiment/docx-rag-image-preservation",
   "/blog/what-i-measure-before-shipping-rag",

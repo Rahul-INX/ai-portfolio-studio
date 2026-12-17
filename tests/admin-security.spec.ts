@@ -130,7 +130,7 @@ test("admin can edit a skill in the focused editor and see it on Journey", async
 
   try {
     const create = await page.request.post("/api/content", {
-      data: { kind: "skill", name, category: `Verification ${marker}`, level: 73, weight: 4 },
+      data: { kind: "skill", name, category: `Verification ${marker}`, level: null, weight: null },
     });
     expect(create.status()).toBe(201);
     id = (await create.json()).item.id;
@@ -138,9 +138,12 @@ test("admin can edit a skill in the focused editor and see it on Journey", async
     await page.goto(`/admin/new-project?kind=skill&record=${id}`);
     await expect(page).toHaveURL(new RegExp(`/admin/skills\\?record=${id}$`));
     await expect(page.getByLabel("Name")).toHaveValue(name);
+    await expect(page.getByLabel("Level")).toHaveValue("");
+    await expect(page.getByLabel("AI priority")).toHaveValue("");
     await page.getByLabel("Category").fill(`Updated ${marker}`);
     await page.getByRole("button", { name: "Save changes" }).click();
     await expect(page.getByText("Saved.")).toBeVisible();
+    await expect(page.getByLabel("Level")).toHaveValue("");
 
     await page.goto("/timeline#skills");
     await expect(page.getByText(`Updated ${marker}`, { exact: true })).toBeVisible();
@@ -362,10 +365,48 @@ test("an admin can refine existing Markdown text without auto-saving it", async 
   await page.goto("/admin/new-project?kind=project&record=new");
   const summary = page.locator(".markdown-editor textarea").first();
   await summary.fill("Built a retrieval workflow that surfaces useful prior resolutions for support teams.");
+  await expect(summary).toHaveValue("Built a retrieval workflow that surfaces useful prior resolutions for support teams.");
   await page.getByRole("button", { name: "Refine Summary with AI" }).click();
   await expect(summary).toHaveValue("A clearer, concise summary with the original facts preserved.");
   await expect(page.getByRole("button", { name: "Save editable content" })).toBeVisible();
   expect(contentWrites).toBe(0);
+});
+
+test("provider reorder reports a partial failure and reloads persisted order", async ({ context, page }) => {
+  await authenticate(context, "ADMIN");
+  let postCount = 0;
+  const providers = ["GEMINI", "OPENAI", "ANTHROPIC", "XAI"].map((provider, priority) => ({
+    provider, enabled: priority < 2, priority, selectedModel: "model", maxOutputTokens: 1000, dailyRequestLimit: 100,
+    keys: [],
+  }));
+  await page.route("**/api/admin/ai-providers", async (route) => {
+    if (route.request().method() === "GET") return route.fulfill({ json: { providers } });
+    postCount += 1;
+    return route.fulfill({ status: 500, json: { error: "Temporary save failure" } });
+  });
+  await page.goto("/admin");
+  await page.getByText("AI, media storage, and reliability").click();
+  await page.getByRole("button", { name: "Make primary" }).first().click();
+  await expect(page.getByText("Provider order could not be fully saved. Current settings were reloaded; try again.")).toBeVisible();
+  expect(postCount).toBe(1);
+});
+
+test("provider reorder does not claim recovery when the reload also fails", async ({ context, page }) => {
+  await authenticate(context, "ADMIN");
+  let getCount = 0;
+  await page.route("**/api/admin/ai-providers", async (route) => {
+    if (route.request().method() === "GET") {
+      getCount += 1;
+      return getCount === 1
+        ? route.fulfill({ json: { providers: ["GEMINI", "OPENAI", "ANTHROPIC", "XAI"].map((provider, priority) => ({ provider, enabled: priority < 2, priority, selectedModel: "model", maxOutputTokens: 1000, dailyRequestLimit: 100, keys: [] })) } })
+        : route.fulfill({ status: 503, json: { error: "Reload unavailable" } });
+    }
+    return route.fulfill({ status: 500, json: { error: "Save unavailable" } });
+  });
+  await page.goto("/admin");
+  await page.getByText("AI, media storage, and reliability").click();
+  await page.getByRole("button", { name: "Make primary" }).first().click();
+  await expect(page.getByText("Provider order could not be fully saved, and current settings could not be reloaded. Refresh before trying again.")).toBeVisible();
 });
 
 test("an admin can refine blog article text in place", async ({ context, page }) => {
