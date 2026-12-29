@@ -6,7 +6,12 @@ function safeHref(value: string) {
 }
 
 function safeImageSrc(value: string) {
-  if (/^https:\/\//i.test(value) || /^\/api\/media\/[a-z0-9_-]+(?:\?[^\s]*)?$/i.test(value)) return value;
+  const media = value.match(/^\/api\/media\/([a-z0-9_-]+)(\?variant=optimized)?$/i);
+  if (media) return `/api/media/${media[1]}${media[2] ?? ""}`;
+  try {
+    const url = new URL(value);
+    if (url.protocol === "https:") return url.href;
+  } catch {}
   return null;
 }
 
