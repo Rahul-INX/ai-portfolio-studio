@@ -666,7 +666,11 @@ export function evidenceBlock(evidence: ContextEvidence[]) {
 
 export function replaceDocumentImagesWithLinks(answer: string, evidence: Array<Pick<SiteContextItem, "title" | "fileUrl">>) {
   const titlesByFileUrl = new Map(evidence.filter((item) => item.fileUrl).map((item) => [item.fileUrl!, item.title]));
-  return answer.replace(/!\[([^\]]*)\]\(([^)\s]+)\)/g, (markdown, _alt, url: string) => {
+  const withoutLinkedDocumentImages = answer.replace(/\[!\[([^\]]*)\]\(([^)\s]+)\)\]\(([^)\s]+)\)/g, (markdown, _alt, url: string) => {
+    const title = titlesByFileUrl.get(url);
+    return title ? `[${title}](${url})` : markdown;
+  });
+  return withoutLinkedDocumentImages.replace(/!\[([^\]]*)\]\(([^)\s]+)\)/g, (markdown, _alt, url: string) => {
     const title = titlesByFileUrl.get(url);
     return title ? `[${title}](${url})` : markdown;
   });

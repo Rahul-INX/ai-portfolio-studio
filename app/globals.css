@@ -538,13 +538,14 @@ a {
 }
 
 .assistant-dialog-glow::before {
-  inset: -5px;
+  inset: -16px;
   border-radius: 0.7rem;
   background:
-    radial-gradient(ellipse at 9% 15%, color-mix(in srgb, #4e6fa9, transparent 25%), transparent 45%),
-    radial-gradient(ellipse at 90% 75%, color-mix(in srgb, #7f9572, transparent 28%), transparent 48%),
-    radial-gradient(ellipse at 72% 4%, color-mix(in srgb, #d5a94e, transparent 45%), transparent 42%);
-  filter: blur(10px);
+    radial-gradient(ellipse 62% 42% at 4% 92%, color-mix(in srgb, #7f9572, transparent 10%), transparent 72%),
+    radial-gradient(ellipse 48% 36% at 96% 10%, color-mix(in srgb, #d5a94e, transparent 30%), transparent 72%),
+    radial-gradient(ellipse at 90% 75%, color-mix(in srgb, #7f9572, transparent 34%), transparent 48%),
+    radial-gradient(ellipse at 9% 15%, color-mix(in srgb, #4e6fa9, transparent 55%), transparent 45%);
+  filter: blur(16px);
   animation: assistant-dialog-aura 9s ease-in-out infinite;
 }
 
