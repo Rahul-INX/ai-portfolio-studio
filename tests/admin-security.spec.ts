@@ -244,17 +244,19 @@ test("future Journey entries are visibly planned and honor reduced motion", asyn
 
     await page.goto("/timeline");
     const futureCard = page.locator("article").filter({ hasText: title });
-    await expect(futureCard.locator("xpath=..")).toHaveClass(/timeline-future-glow/);
+    await expect(futureCard).toHaveClass(/timeline-future-glow/);
     await expect(futureCard).toHaveClass(/timeline-future-card/);
     await expect(futureCard.locator(".timeline-future-planned")).toHaveText("Planned");
     await expect(futureCard.locator("time")).toHaveAttribute("datetime", "2099");
     await expect(futureCard.locator("time")).toHaveText("2099");
     const currentCard = page.locator("article").filter({ hasNot: page.locator("time") }).first();
-    await expect(currentCard.locator("xpath=..")).not.toHaveClass(/timeline-future-glow/);
-    expect(await futureCard.evaluate((element) => getComputedStyle(element.parentElement!, "::before").animationName)).not.toBe("none");
+    await expect(currentCard).not.toHaveClass(/timeline-future-glow/);
+    expect(await futureCard.evaluate((element) => getComputedStyle(element).animationName)).toBe("timeline-future-card-glow");
+    expect(await futureCard.evaluate((element) => getComputedStyle(element).boxShadow)).toContain("inset");
 
     await page.emulateMedia({ reducedMotion: "reduce" });
-    expect(await futureCard.evaluate((element) => getComputedStyle(element.parentElement!, "::before").animationName)).toBe("none");
+    expect(await futureCard.evaluate((element) => getComputedStyle(element).animationName)).toBe("none");
+    expect(await futureCard.evaluate((element) => getComputedStyle(element).boxShadow)).toContain("inset");
     await expect(futureCard.locator(".timeline-future-planned")).toBeVisible();
   } finally {
     if (id) {

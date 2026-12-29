@@ -549,26 +549,34 @@ a {
 }
 
 .timeline-future-glow {
-  isolation: isolate;
+  box-shadow:
+    0 0 12px color-mix(in srgb, #4e6fa9, transparent 48%),
+    0 0 28px color-mix(in srgb, #d5a94e, transparent 72%),
+    inset 0 0 14px color-mix(in srgb, #4e6fa9, transparent 79%),
+    inset 0 0 30px color-mix(in srgb, #7f9572, transparent 84%);
+  animation: timeline-future-card-glow 5s ease-in-out infinite;
 }
 
 .timeline-future-card {
   border-color: color-mix(in srgb, #7f9572, var(--line-strong) 42%);
 }
 
-.timeline-future-glow::before {
-  position: absolute;
-  z-index: -1;
-  inset: -6px;
-  border-radius: inherit;
-  background:
-    radial-gradient(ellipse at 9% 15%, color-mix(in srgb, #4e6fa9, transparent 34%), transparent 48%),
-    radial-gradient(ellipse at 90% 75%, color-mix(in srgb, #7f9572, transparent 40%), transparent 50%),
-    radial-gradient(ellipse at 72% 4%, color-mix(in srgb, #d5a94e, transparent 55%), transparent 44%);
-  content: "";
-  filter: blur(16px);
-  pointer-events: none;
-  animation: assistant-dialog-aura 9s ease-in-out infinite;
+@keyframes timeline-future-card-glow {
+  0%,
+  100% {
+    box-shadow:
+      0 0 12px color-mix(in srgb, #4e6fa9, transparent 48%),
+      0 0 28px color-mix(in srgb, #d5a94e, transparent 72%),
+      inset 0 0 14px color-mix(in srgb, #4e6fa9, transparent 79%),
+      inset 0 0 30px color-mix(in srgb, #7f9572, transparent 84%);
+  }
+  50% {
+    box-shadow:
+      0 0 18px color-mix(in srgb, #4e6fa9, transparent 30%),
+      0 0 38px color-mix(in srgb, #d5a94e, transparent 58%),
+      inset 0 0 20px color-mix(in srgb, #4e6fa9, transparent 66%),
+      inset 0 0 38px color-mix(in srgb, #7f9572, transparent 70%);
+  }
 }
 
 .timeline-future-period {
@@ -715,7 +723,7 @@ a {
   .navigation-progress,
   .assistant-launcher-glow::before,
   .assistant-dialog-glow::before,
-  .timeline-future-glow::before {
+  .timeline-future-glow {
     animation: none;
   }
   *,
