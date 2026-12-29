@@ -84,6 +84,15 @@ test.describe("portfolio platform", () => {
     expect(action).not.toBeNull();
     expect(assistant).not.toBeNull();
     expect(action!.x + action!.width <= assistant!.x || assistant!.x + assistant!.width <= action!.x).toBe(true);
+
+    await page.getByRole("button", { name: /open portfolio assistant/i }).click();
+    const panel = page.locator(".assistant-dialog-glow");
+    const panelBounds = await panel.boundingBox();
+    expect(panelBounds).not.toBeNull();
+    expect(panelBounds!.x).toBeGreaterThanOrEqual(15);
+    expect(panelBounds!.x + panelBounds!.width).toBeLessThanOrEqual(378);
+    await expect(page.getByRole("button", { name: /resize portfolio assistant/i })).toBeHidden();
+    await expectNoHorizontalOverflow(page);
   });
 
   test("explorer supports search and taxonomy filtering", async ({ page }) => {
@@ -283,6 +292,48 @@ test.describe("portfolio platform", () => {
     await page.keyboard.press("Escape");
     await expect(dialog).toBeHidden();
     await expect(trigger).toBeFocused();
+  });
+
+  test("desktop assistant stays bottom-right and resizes from the top-left by pointer and keyboard", async ({ page }, testInfo) => {
+    test.skip(testInfo.project.name === "mobile", "Desktop resize controls are intentionally hidden on mobile.");
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto("/");
+    await page.getByRole("button", { name: /open portfolio assistant/i }).click();
+
+    const panel = page.locator(".assistant-dialog-glow");
+    const resizeHandle = page.getByRole("button", { name: /resize portfolio assistant from the top-left corner/i });
+    await expect(resizeHandle).toBeVisible();
+    const initial = await panel.boundingBox();
+    expect(initial).not.toBeNull();
+    expect(initial!.x + initial!.width).toBeCloseTo(1416, 0);
+    const topLeftHandle = await resizeHandle.boundingBox();
+    expect(topLeftHandle).not.toBeNull();
+    expect(topLeftHandle!.x).toBeLessThan(initial!.x);
+    expect(topLeftHandle!.y).toBeLessThan(initial!.y);
+    expect(topLeftHandle!.x + topLeftHandle!.width).toBeLessThanOrEqual(initial!.x + 24);
+    expect(topLeftHandle!.y + topLeftHandle!.height).toBeLessThanOrEqual(initial!.y + 24);
+
+    await resizeHandle.focus();
+    await page.keyboard.press("ArrowLeft");
+    await page.keyboard.press("ArrowUp");
+    const keyboardResized = await panel.boundingBox();
+    expect(keyboardResized).not.toBeNull();
+    expect(keyboardResized!.width).toBeGreaterThan(initial!.width);
+    expect(keyboardResized!.height).toBeGreaterThan(initial!.height);
+    expect(keyboardResized!.x + keyboardResized!.width).toBeCloseTo(initial!.x + initial!.width, 0);
+
+    const handleBounds = await resizeHandle.boundingBox();
+    expect(handleBounds).not.toBeNull();
+    await page.mouse.move(handleBounds!.x + handleBounds!.width / 2, handleBounds!.y + handleBounds!.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(handleBounds!.x + handleBounds!.width / 2 - 48, handleBounds!.y + handleBounds!.height / 2 - 48, { steps: 4 });
+    await page.mouse.up();
+    const pointerResized = await panel.boundingBox();
+    expect(pointerResized).not.toBeNull();
+    expect(pointerResized!.width).toBeGreaterThan(keyboardResized!.width);
+    expect(pointerResized!.height).toBeGreaterThan(keyboardResized!.height);
+    expect(pointerResized!.x + pointerResized!.width).toBeCloseTo(initial!.x + initial!.width, 0);
+    await expectNoHorizontalOverflow(page);
   });
 
   test("admin is protected and seo/media routes respond", async ({ page }) => {

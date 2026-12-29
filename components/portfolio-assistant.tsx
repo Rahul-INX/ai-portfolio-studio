@@ -1,8 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { Bot, RotateCcw, Send, X } from "lucide-react";
-import { useState, useEffect, useRef } from "react";
+import { Bot, MoveDiagonal2, RotateCcw, Send, X } from "lucide-react";
+import { useState, useEffect, useRef, type CSSProperties, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent } from "react";
 import { MarkdownText } from "@/components/markdown-text";
 
 const basePrompts = [
@@ -65,13 +65,75 @@ export function PortfolioAssistant({ ownerName }: { ownerName: string }) {
     }
   });
   const [loading, setLoading] = useState(false);
-  
+  const [dialogSize, setDialogSize] = useState<{ width: number; height: number } | null>(null);
+
+  const dialogShellRef = useRef<HTMLDivElement>(null);
   const dialogRef = useRef<HTMLElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
   const messageListRef = useRef<HTMLDivElement>(null);
   const messagesRef = useRef(messages);
   const messageIdRef = useRef(getHighestMessageId(messages));
+  const dialogResizeRef = useRef<{ pointerId: number; x: number; y: number; width: number; height: number } | null>(null);
+
+  function boundedDialogSize(width: number, height: number) {
+    const maxWidth = Math.max(1, window.innerWidth - 48);
+    const maxHeight = Math.max(1, window.innerHeight - 120);
+    return {
+      width: Math.min(maxWidth, Math.max(Math.min(320, maxWidth), width)),
+      height: Math.min(maxHeight, Math.max(Math.min(320, maxHeight), height))
+    };
+  }
+
+  function applyDialogSize(width: number, height: number) {
+    const size = boundedDialogSize(width, height);
+    const shell = dialogShellRef.current;
+    shell?.style.setProperty("--assistant-dialog-width", `${size.width}px`);
+    shell?.style.setProperty("--assistant-dialog-height", `${size.height}px`);
+    return size;
+  }
+
+  function startDialogResize(event: ReactPointerEvent<HTMLButtonElement>) {
+    if (event.button !== 0 || !dialogShellRef.current) return;
+    const bounds = dialogShellRef.current.getBoundingClientRect();
+    event.preventDefault();
+    event.currentTarget.setPointerCapture(event.pointerId);
+    dialogResizeRef.current = {
+      pointerId: event.pointerId,
+      x: event.clientX,
+      y: event.clientY,
+      width: bounds.width,
+      height: bounds.height
+    };
+  }
+
+  function moveDialogResize(event: ReactPointerEvent<HTMLButtonElement>) {
+    const start = dialogResizeRef.current;
+    if (!start || start.pointerId !== event.pointerId) return;
+    applyDialogSize(start.width - (event.clientX - start.x), start.height - (event.clientY - start.y));
+  }
+
+  function finishDialogResize(event: ReactPointerEvent<HTMLButtonElement>) {
+    if (dialogResizeRef.current?.pointerId !== event.pointerId) return;
+    dialogResizeRef.current = null;
+    const bounds = dialogShellRef.current?.getBoundingClientRect();
+    if (bounds) setDialogSize({ width: bounds.width, height: bounds.height });
+  }
+
+  function resizeDialogByKeyboard(event: ReactKeyboardEvent<HTMLButtonElement>) {
+    const delta = event.shiftKey ? 64 : 24;
+    const changes = {
+      ArrowLeft: [delta, 0],
+      ArrowRight: [-delta, 0],
+      ArrowUp: [0, delta],
+      ArrowDown: [0, -delta]
+    } as const;
+    const change = changes[event.key as keyof typeof changes];
+    const bounds = dialogShellRef.current?.getBoundingClientRect();
+    if (!change || !bounds) return;
+    event.preventDefault();
+    setDialogSize(applyDialogSize(bounds.width + change[0], bounds.height + change[1]));
+  }
 
   function trackingSessionId() {
     const existing = window.sessionStorage.getItem(trackingSessionKey);
@@ -216,11 +278,32 @@ export function PortfolioAssistant({ ownerName }: { ownerName: string }) {
   return (
     <div
       suppressHydrationWarning
-      className="fixed inset-x-4 bottom-5 z-50 flex flex-col items-start gap-3 sm:inset-x-auto sm:bottom-6 sm:left-6"
+      className="fixed inset-x-4 bottom-5 z-50 flex flex-col items-end gap-3 sm:inset-x-auto sm:bottom-6 sm:right-6"
     >
       {open ? (
-        <div className="assistant-dialog-glow w-full sm:w-[min(34rem,calc(100vw-2.5rem))] sm:resize sm:overflow-auto">
-        <section ref={dialogRef} role="dialog" aria-modal="true" aria-labelledby="portfolio-assistant-title" className="surface relative z-[1] flex max-h-[calc(100dvh-7rem)] w-full flex-col overflow-hidden rounded-lg p-4 shadow-2xl">
+        <div
+          ref={dialogShellRef}
+          style={dialogSize ? {
+            "--assistant-dialog-width": `${dialogSize.width}px`,
+            "--assistant-dialog-height": `${dialogSize.height}px`
+          } as CSSProperties : undefined}
+          className="assistant-dialog-glow w-full overflow-visible"
+        >
+        <button
+          type="button"
+          aria-label="Resize portfolio assistant from the top-left corner"
+          aria-keyshortcuts="ArrowLeft ArrowRight ArrowUp ArrowDown"
+          title="Drag to resize, or use arrow keys"
+          onPointerDown={startDialogResize}
+          onPointerMove={moveDialogResize}
+          onPointerUp={finishDialogResize}
+          onPointerCancel={finishDialogResize}
+          onKeyDown={resizeDialogByKeyboard}
+          className="absolute -left-4 -top-4 z-20 hidden h-9 w-9 touch-none select-none place-items-center rounded-full border border-white/25 bg-[var(--panel-strong)] text-[var(--muted)] shadow-xl transition hover:border-[var(--accent)] hover:text-[var(--foreground)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)] sm:grid sm:cursor-nwse-resize"
+        >
+          <MoveDiagonal2 aria-hidden className="h-4 w-4" />
+        </button>
+        <section ref={dialogRef} role="dialog" aria-modal="true" aria-labelledby="portfolio-assistant-title" className="surface relative z-[1] flex h-full max-h-[calc(100dvh-7rem)] w-full flex-col overflow-hidden rounded-lg p-4 shadow-2xl">
           {/* Header */}
           <div className="flex items-center justify-between gap-3">
             <div className="min-w-0">
