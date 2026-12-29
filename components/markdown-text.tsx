@@ -1,4 +1,5 @@
 import { createElement, type ReactNode } from "react";
+import Image from "next/image";
 
 function safeHref(value: string) {
   if (/^https?:\/\//i.test(value) || /^mailto:/i.test(value)) return value;
@@ -22,7 +23,7 @@ function inlineMarkdown(source: string): ReactNode[] {
     if (link) {
       const href = link[1] ? safeImageSrc(link[3]) : safeHref(link[3]);
       if (!href) return <span key={index}>{link[2]}</span>;
-      if (link[1]) return <img key={index} src={href} alt="Portfolio media" className="inline-block max-h-72 max-w-full rounded-md object-contain" />; // eslint-disable-line @next/next/no-img-element
+      if (link[1]) return <Image key={index} src={href} alt="Portfolio media" width={960} height={540} unoptimized className="inline-block max-h-72 max-w-full rounded-md object-contain" />;
       const external = /^https?:\/\//i.test(href);
       return <a key={index} href={href} target={external ? "_blank" : undefined} rel={external ? "noopener noreferrer" : undefined} className="text-[var(--accent)] underline decoration-[var(--accent)] underline-offset-2 hover:decoration-2">{inlineMarkdown(link[2])}</a>;
     }
@@ -102,8 +103,7 @@ export function MarkdownText({ text, className = "" }: { text: string; className
       const href = safeImageSrc(image[2]);
       if (href) blocks.push(
         <figure key={index} className="my-2 overflow-hidden rounded-md border hairline">
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src={href} alt="Portfolio media" className="max-h-72 w-full object-contain" />
+          <Image src={href} alt="Portfolio media" width={960} height={540} unoptimized className="max-h-72 w-full object-contain" />
           <figcaption className="px-3 py-2 text-xs leading-5 text-[var(--muted)]">{image[1]}</figcaption>
         </figure>
       );
