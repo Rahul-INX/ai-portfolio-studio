@@ -216,7 +216,7 @@ export function PortfolioAssistant({ ownerName }: { ownerName: string }) {
   return (
     <div
       suppressHydrationWarning
-      className="fixed inset-x-4 bottom-4 z-50 flex flex-col items-end gap-3 sm:inset-x-auto sm:bottom-5 sm:right-5"
+      className="fixed inset-x-4 bottom-5 z-50 flex flex-col items-start gap-3 sm:inset-x-auto sm:bottom-6 sm:left-6"
     >
       {open ? (
         <div className="assistant-dialog-glow w-full sm:w-[min(34rem,calc(100vw-2.5rem))] sm:resize sm:overflow-auto">
@@ -364,7 +364,7 @@ export function PortfolioAssistant({ ownerName }: { ownerName: string }) {
         className="assistant-launcher-glow relative z-0 inline-flex h-12 items-center gap-2 rounded-full border border-white/30 bg-ink-900 px-4 text-sm font-semibold text-white shadow-2xl transition hover:-translate-y-0.5 hover:bg-cobalt-600 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[var(--accent)] dark:bg-ink-50 dark:text-ink-950"
       >
         <Bot aria-hidden className="h-5 w-5" />
-        <span className="hidden sm:inline">Ask my portfolio</span>
+        <span>Ask my portfolio</span>
       </button>
     </div>
   );
