@@ -130,10 +130,10 @@ export default async function TimelinePage() {
           </div>
           <div className="relative space-y-6 before:absolute before:bottom-4 before:left-[0.45rem] before:top-4 before:w-px before:bg-[var(--line-strong)]">
             {timelineWithHtml.map((item) => (
-              <div key={item.title} className={`relative ml-8 ${item.futureYear ? "timeline-future-glow" : ""}`}>
+              <div key={item.title} className="relative ml-8">
               <article
                 id={`timeline-${item.title.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "")}`}
-                className={`surface relative scroll-mt-24 rounded-lg p-5 before:absolute before:-left-[2.05rem] before:top-7 before:h-4 before:w-4 before:rounded-full before:border-4 before:border-[var(--background)] before:bg-[var(--accent)] ${item.futureYear ? "timeline-future-card" : ""}`}
+                className={`surface relative scroll-mt-24 rounded-lg p-5 before:absolute before:-left-[2.05rem] before:top-7 before:h-4 before:w-4 before:rounded-full before:border-4 before:border-[var(--background)] before:bg-[var(--accent)] ${item.futureYear ? "timeline-future-card timeline-future-glow" : ""}`}
               >
                 <div className="flex flex-wrap items-center justify-between gap-3">
                   <div>

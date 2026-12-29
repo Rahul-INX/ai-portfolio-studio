@@ -18,3 +18,14 @@ test("MarkdownText does not turn unsafe or protocol-relative links into anchors"
   assert.doesNotMatch(html, /href="\/\/example\.com/);
   assert.match(html, /href="https:\/\/example\.com"[^>]*rel="noopener noreferrer"/);
 });
+
+test("MarkdownText renders assistant media as a captioned inline image", () => {
+  const html = renderToStaticMarkup(createElement(MarkdownText, { text: "![Architecture diagram](/api/media/asset-1)" }));
+  assert.match(html, /<img[^>]+src="\/api\/media\/asset-1"[^>]+alt="Architecture diagram"/);
+  assert.match(html, /<figcaption[^>]*>Architecture diagram<\/figcaption>/);
+});
+
+test("MarkdownText does not render unsafe assistant image URLs", () => {
+  const html = renderToStaticMarkup(createElement(MarkdownText, { text: "![bad](javascript:alert(1))" }));
+  assert.doesNotMatch(html, /<img/);
+});

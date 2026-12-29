@@ -26,6 +26,7 @@ import {
 } from "@/lib/safe-content";
 import { publicProfileCopy, publicProfileSummary } from "@/lib/public-copy";
 import type { ContentKind, SkillSignal } from "@/lib/types";
+import { prisma } from "@/lib/prisma";
 
 export type SiteContextItem = CitationTarget & {
   id: string;
@@ -37,6 +38,7 @@ export type SiteContextItem = CitationTarget & {
   tags: string[];
   imageUrl?: string;
   fileUrl?: string;
+  mediaCaption?: string;
 };
 
 export type ContextEvidence = SiteContextItem & {
@@ -101,7 +103,7 @@ function terms(value: string) {
 }
 
 function textOf(item: SiteContextItem) {
-  return `${item.title} ${item.summary} ${item.body} ${item.tags.join(" ")}`;
+  return `${item.title} ${item.summary} ${item.body} ${item.mediaCaption ?? ""} ${item.tags.join(" ")}`;
 }
 
 function overlapScore(queryTerms: string[], item: SiteContextItem) {
@@ -119,7 +121,7 @@ function overlapScore(queryTerms: string[], item: SiteContextItem) {
 }
 
 function snippetFor(queryTerms: string[], item: SiteContextItem) {
-  const body = [item.summary, item.body].filter(Boolean).join("\n");
+  const body = [item.summary, item.body, item.mediaCaption].filter(Boolean).join("\n");
   const sentences = body
     .replace(/\s+/g, " ")
     .split(/(?<=[.!?])\s+/)
@@ -539,7 +541,7 @@ export async function buildSiteContextItems(useSafeContent = false): Promise<Sit
     })
   );
 
-  return [
+  const items: SiteContextItem[] = [
     ...baseItems,
     ...cvItems,
     ...documentItems,
@@ -552,6 +554,28 @@ export async function buildSiteContextItems(useSafeContent = false): Promise<Sit
     ...blogItems,
     ...dashboardItems
   ];
+  const mediaIds = Array.from(new Set(items.flatMap((item) => [item.imageUrl, item.fileUrl]).flatMap((url) => {
+    const match = url?.match(/^\/api\/(?:media|files)\/([^/?#]+)/);
+    return match ? [decodeURIComponent(match[1])] : [];
+  })));
+  if (useSafeContent || !mediaIds.length) return items;
+  let images: Array<{ id: string; caption: string | null }>;
+  let files: Array<{ id: string; caption: string | null }>;
+  try {
+    [images, files] = await Promise.all([
+      prisma.mediaAsset.findMany({ where: { id: { in: mediaIds }, trashedAt: null }, select: { id: true, caption: true } }),
+      prisma.storedFile.findMany({ where: { id: { in: mediaIds } }, select: { id: true, caption: true } })
+    ]);
+  } catch {
+    return items;
+  }
+  const captions = new Map([...images, ...files].filter((item) => item.caption).map((item) => [item.id, item.caption!]));
+  return items.map((item) => {
+    const url = item.imageUrl ?? item.fileUrl;
+    const id = url?.match(/^\/api\/(?:media|files)\/([^/?#]+)/)?.[1];
+    const mediaCaption = id ? captions.get(decodeURIComponent(id)) : undefined;
+    return mediaCaption ? { ...item, mediaCaption } : item;
+  });
 }
 
 function slugifyResource(value: string) {
@@ -635,7 +659,7 @@ export function evidenceBlock(evidence: ContextEvidence[]) {
   return evidence
     .map(
       (item) =>
-        `[${item.citationId}] ${item.title}\nCitation: ${citationLink(item)}\nURL: ${item.url}\nType: ${item.kind}\nTags: ${item.tags.join(", ")}\nWhy included: ${item.reason}\nSummary: ${item.summary}\nSnippet: ${item.snippet}${item.imageUrl ? `\nImage: ${item.imageUrl}` : ""}${item.fileUrl ? `\nDownload: ${item.fileUrl}` : ""}`
+        `[${item.citationId}] ${item.title}\nCitation: ${citationLink(item)}\nURL: ${item.url}\nType: ${item.kind}\nTags: ${item.tags.join(", ")}\nWhy included: ${item.reason}\nSummary: ${item.summary}\nSnippet: ${item.snippet}${item.imageUrl ? `\nImage: ${item.imageUrl}` : ""}${item.fileUrl ? `\nDownload: ${item.fileUrl}` : ""}${item.mediaCaption ? `\nMedia caption: ${item.mediaCaption}` : ""}`
     )
     .join("\n\n");
 }
