@@ -252,11 +252,16 @@ test("future Journey entries are visibly planned and honor reduced motion", asyn
     const currentCard = page.locator("article").filter({ hasNot: page.locator("time") }).first();
     await expect(currentCard).not.toHaveClass(/timeline-future-glow/);
     expect(await futureCard.evaluate((element) => getComputedStyle(element).animationName)).toBe("timeline-future-card-glow");
-    expect(await futureCard.evaluate((element) => getComputedStyle(element).boxShadow)).toContain("inset");
+    const boxShadow = await futureCard.evaluate((element) => getComputedStyle(element).boxShadow);
+    const firstInsetShadow = boxShadow.indexOf("inset");
+    expect(firstInsetShadow).toBeGreaterThan(0);
+    expect(boxShadow.match(/\binset\b/g)).toHaveLength(2);
 
     await page.emulateMedia({ reducedMotion: "reduce" });
     expect(await futureCard.evaluate((element) => getComputedStyle(element).animationName)).toBe("none");
-    expect(await futureCard.evaluate((element) => getComputedStyle(element).boxShadow)).toContain("inset");
+    const reducedMotionShadow = await futureCard.evaluate((element) => getComputedStyle(element).boxShadow);
+    expect(reducedMotionShadow.indexOf("inset")).toBeGreaterThan(0);
+    expect(reducedMotionShadow.match(/\binset\b/g)).toHaveLength(2);
     await expect(futureCard.locator(".timeline-future-planned")).toBeVisible();
   } finally {
     if (id) {
