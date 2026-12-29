@@ -24,7 +24,7 @@ test("MarkdownText renders assistant media as a captioned inline image", () => {
   assert.match(html, /<img[^>]+src="\/api\/media\/asset-1"/);
   assert.match(html, /alt="Architecture diagram"/);
   assert.match(html, /<figcaption[^>]*>Architecture diagram<\/figcaption>/);
-  assert.match(html, /<a[^>]+href="\/api\/media\/asset-1"[^>]+aria-label="Open image: Architecture diagram"/);
+  assert.match(html, /<a[^>]+href="\/api\/media\/asset-1"[^>]+aria-label="Open full-size image in a new tab"/);
 });
 
 test("MarkdownText resolves relative media paths and trims URL whitespace", () => {
