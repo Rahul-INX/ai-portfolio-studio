@@ -36,11 +36,15 @@ export async function POST(request: Request) {
     const formData = await request.formData().catch(() => null);
     const file = formData?.get("file");
     const folder = formData?.get("folder");
+    const caption = formData?.get("caption");
     if (!(file instanceof File)) {
       return errorResponse("No image provided.", 400);
     }
     if (typeof folder !== "string" || !["profile", "projects", "case-studies", "experiments", "blogs", "dashboards", "achievements", "resume", "cv", "supporting"].includes(folder)) {
       return errorResponse("Choose a valid media destination.", 400);
+    }
+    if (typeof caption !== "string" || !caption.trim() || caption.trim().length > 1000) {
+      return errorResponse("Add a caption of 1 to 1000 characters.", 400);
     }
     if (!file.size) {
       return errorResponse("The uploaded image is empty.", 400);
@@ -69,6 +73,7 @@ export async function POST(request: Request) {
         size: data.length,
         data,
         folder,
+        caption: caption.trim(),
       },
       select: { id: true },
     });

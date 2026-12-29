@@ -23,7 +23,7 @@ export async function GET() {
     "",
     ...groups.flatMap(([title, group]) => [
       `## ${title}`,
-      ...group.map((item) => `- [${item.title}${item.section ? ` - ${item.section}` : ""}](${item.url}): ${item.summary}`),
+      ...group.map((item) => `- [${item.title}${item.section ? ` - ${item.section}` : ""}](${item.url}): ${item.summary}${item.mediaCaption ? ` Media: [${item.mediaCaption}](${item.imageUrl ?? item.fileUrl ?? item.url})` : ""}`),
       ""
     ])
   ];

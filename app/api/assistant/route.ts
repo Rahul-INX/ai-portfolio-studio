@@ -105,6 +105,7 @@ Rules:
 - Be concise, evidence-first, and do not invent employers, metrics, links, degrees, or private details.
 - If evidence is missing, say what is not established and suggest the closest cited page.
 - For resume, CV, PDF, or download questions, include the exact Download URL from evidence when present and cite the Resume & CV Downloads section.
+- When a gathered public image caption is relevant, show the image inline as Markdown using its exact Image URL and caption as alt text; do not guess image contents. For relevant documents, include a titled download link.
 
 Site route map:
 ${context.routeMap}

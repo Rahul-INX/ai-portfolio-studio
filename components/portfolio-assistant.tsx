@@ -219,7 +219,7 @@ export function PortfolioAssistant({ ownerName }: { ownerName: string }) {
       className="fixed inset-x-4 bottom-4 z-50 flex flex-col items-end gap-3 sm:inset-x-auto sm:bottom-5 sm:right-5"
     >
       {open ? (
-        <div className="assistant-dialog-glow w-full sm:w-[min(34rem,calc(100vw-2.5rem))]">
+        <div className="assistant-dialog-glow w-full sm:w-[min(34rem,calc(100vw-2.5rem))] sm:resize sm:overflow-auto">
         <section ref={dialogRef} role="dialog" aria-modal="true" aria-labelledby="portfolio-assistant-title" className="surface relative z-[1] flex max-h-[calc(100dvh-7rem)] w-full flex-col overflow-hidden rounded-lg p-4 shadow-2xl">
           {/* Header */}
           <div className="flex items-center justify-between gap-3">

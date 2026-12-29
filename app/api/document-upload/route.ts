@@ -36,8 +36,12 @@ export async function POST(request: Request) {
 
     const formData = await request.formData().catch(() => null);
     const file = formData?.get("file");
+    const caption = formData?.get("caption");
     if (!(file instanceof File)) {
       return errorResponse("No document provided.", 400);
+    }
+    if (typeof caption !== "string" || !caption.trim() || caption.trim().length > 1000) {
+      return errorResponse("Add a caption of 1 to 1000 characters.", 400);
     }
     if (!file.size) {
       return errorResponse("The uploaded document is empty.", 400);
@@ -64,6 +68,7 @@ export async function POST(request: Request) {
         contentType: fileType,
         size: file.size,
         data: Buffer.from(await file.arrayBuffer()),
+        caption: caption.trim(),
       },
       select: { id: true },
     });

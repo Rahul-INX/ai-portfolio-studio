@@ -16,6 +16,8 @@ export async function GET() {
       `Type: ${item.kind}`,
       `Tags: ${item.tags.join(", ")}`,
       item.imageUrl ? `Image: ${item.imageUrl}` : "",
+      item.fileUrl ? `Download: ${item.fileUrl}` : "",
+      item.mediaCaption ? `Media caption: ${item.mediaCaption}` : "",
       "",
       item.summary,
       "",

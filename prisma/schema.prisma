@@ -522,6 +522,7 @@ model StoredFile {
   contentType String
   size        Int
   data        Bytes
+  caption     String?
   createdAt   DateTime @default(now())
 
   @@index([createdAt])
@@ -535,6 +536,7 @@ model MediaAsset {
   data                Bytes
   optimizedImageData  Bytes?
   folder              String
+  caption             String?
   createdAt           DateTime      @default(now())
   trashedAt           DateTime?
   jobFitBrief         JobFitInquiry? @relation("JobFitRecruiterBrief")
