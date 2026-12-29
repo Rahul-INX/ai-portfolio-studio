@@ -15,11 +15,11 @@ test("includes calibrated skill signals when they are explicitly set", () => {
 });
 
 test("replaces inline document images with titled links and keeps actual images inline", () => {
-  const answer = "![Resume caption](/api/files/resume-id) ![Project diagram](/api/media/image-id)";
+  const answer = "![Resume caption](/api/files/resume-id) [![Linked resume caption](/api/files/resume-id)](/api/files/resume-id) ![Project diagram](/api/media/image-id)";
   const normalized = replaceDocumentImagesWithLinks(answer, [
     { title: "Rahul's Resume (PDF)", fileUrl: "/api/files/resume-id" }
   ]);
-  assert.equal(normalized, "[Rahul's Resume (PDF)](/api/files/resume-id) ![Project diagram](/api/media/image-id)");
+  assert.equal(normalized, "[Rahul's Resume (PDF)](/api/files/resume-id) [Rahul's Resume (PDF)](/api/files/resume-id) ![Project diagram](/api/media/image-id)");
 });
 
 test("safe fallback keeps reviewed skills and project metrics when Neon is unavailable", () => {
