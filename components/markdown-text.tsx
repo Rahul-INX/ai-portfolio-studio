@@ -5,12 +5,17 @@ function safeHref(value: string) {
   return value.startsWith("/") && !value.startsWith("//") ? value : null;
 }
 
+function safeImageSrc(value: string) {
+  if (/^https:\/\//i.test(value) || /^\/api\/media\/[a-z0-9_-]+(?:\?[^\s]*)?$/i.test(value)) return value;
+  return null;
+}
+
 function inlineMarkdown(source: string): ReactNode[] {
   const token = /(!\[[^\]]*\]\([^)]+\)|\[[^\]]+\]\([^)]+\)|\*\*.+?\*\*|__.+?__|~~.+?~~|`[^`\n]+`|\*[^*\n]+\*|_[^_\n]+_)/g;
   return source.split(token).filter(Boolean).map((part, index) => {
     const link = part.match(/^(!?)\[([^\]]*)\]\(([^)]+)\)$/);
     if (link) {
-      const href = safeHref(link[3]);
+      const href = link[1] ? safeImageSrc(link[3]) : safeHref(link[3]);
       if (!href) return <span key={index}>{link[2]}</span>;
       if (link[1]) return <img key={index} src={href} alt={link[2]} className="inline-block max-h-72 max-w-full rounded-md object-contain" />; // eslint-disable-line @next/next/no-img-element
       const external = /^https?:\/\//i.test(href);
@@ -89,7 +94,7 @@ export function MarkdownText({ text, className = "" }: { text: string; className
 
     const image = line.match(/^!\[([^\]]*)\]\(([^)]+)\)$/);
     if (image) {
-      const href = safeHref(image[2]);
+      const href = safeImageSrc(image[2]);
       if (href) blocks.push(
         <figure key={index} className="my-2 overflow-hidden rounded-md border hairline">
           {/* eslint-disable-next-line @next/next/no-img-element */}

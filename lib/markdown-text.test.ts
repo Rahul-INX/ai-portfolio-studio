@@ -26,6 +26,6 @@ test("MarkdownText renders assistant media as a captioned inline image", () => {
 });
 
 test("MarkdownText does not render unsafe assistant image URLs", () => {
-  const html = renderToStaticMarkup(createElement(MarkdownText, { text: "![bad](javascript:alert(1))" }));
+  const html = renderToStaticMarkup(createElement(MarkdownText, { text: "![bad](javascript:alert(1))\n\n![mail](mailto:test@example.com)\n\n![http](http://example.com/image.png)" }));
   assert.doesNotMatch(html, /<img/);
 });
