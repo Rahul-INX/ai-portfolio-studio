@@ -24,7 +24,7 @@ function inlineMarkdown(source: string): ReactNode[] {
     if (link) {
       const href = link[1] ? safeImageSrc(link[3]) : safeHref(link[3]);
       if (!href) return <span key={index}>{link[2]}</span>;
-      if (link[1]) return <a key={index} href={href} target="_blank" rel="noopener noreferrer" aria-label="Open full-size image in a new tab"><Image src={href} alt={link[2] || "Portfolio media"} width={960} height={540} unoptimized className="inline-block max-h-72 max-w-full cursor-zoom-in rounded-md object-contain" /></a>;
+      if (link[1]) return <a key={index} href={href} target="_blank" rel="noopener noreferrer" aria-label="Open full-size image in a new tab"><Image src={href} alt="Portfolio media" width={960} height={540} unoptimized className="inline-block max-h-72 max-w-full cursor-zoom-in rounded-md object-contain" /></a>;
       const external = /^https?:\/\//i.test(href);
       return <a key={index} href={href} target={external ? "_blank" : undefined} rel={external ? "noopener noreferrer" : undefined} className="text-[var(--accent)] underline decoration-[var(--accent)] underline-offset-2 hover:decoration-2">{inlineMarkdown(link[2])}</a>;
     }
@@ -104,7 +104,7 @@ export function MarkdownText({ text, className = "" }: { text: string; className
       const href = safeImageSrc(image[2]);
       if (href) blocks.push(
         <figure key={index} className="my-2 overflow-hidden rounded-md border hairline">
-          <a href={href} target="_blank" rel="noopener noreferrer" aria-label="Open full-size image in a new tab"><Image src={href} alt={image[1] || "Portfolio media"} width={960} height={540} unoptimized className="max-h-72 w-full cursor-zoom-in object-contain" /></a>
+          <a href={href} target="_blank" rel="noopener noreferrer" aria-label="Open full-size image in a new tab"><Image src={href} alt="Portfolio media" width={960} height={540} unoptimized className="max-h-72 w-full cursor-zoom-in object-contain" /></a>
           <figcaption className="px-3 py-2 text-xs leading-5 text-[var(--muted)]">{image[1]}</figcaption>
         </figure>
       );
