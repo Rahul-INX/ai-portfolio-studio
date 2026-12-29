@@ -537,6 +537,13 @@ a {
   isolation: isolate;
 }
 
+@media (min-width: 640px) {
+  .assistant-dialog-glow {
+    width: min(var(--assistant-dialog-width, 34rem), calc(100vw - 3rem));
+    height: min(var(--assistant-dialog-height, 42rem), calc(100dvh - 7.5rem));
+  }
+}
+
 .assistant-dialog-glow::before {
   inset: -16px;
   border-radius: 0.7rem;
