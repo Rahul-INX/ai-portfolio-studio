@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { safeProjects, safeSkills, safeTimeline } from "./safe-content";
-import { skillSignalContext } from "./site-context";
+import { replaceDocumentImagesWithLinks, skillSignalContext } from "./site-context";
 
 test("does not pass uncalibrated proficiency or priority numbers to portfolio AI", () => {
   const context = skillSignalContext({ name: "LlamaIndex", category: "GenAI", level: null, weight: null });
@@ -12,6 +12,14 @@ test("does not pass uncalibrated proficiency or priority numbers to portfolio AI
 
 test("includes calibrated skill signals when they are explicitly set", () => {
   assert.match(skillSignalContext({ name: "Python", category: "Engineering", level: 90, weight: 5 }), /Public proficiency signal: 90.*Portfolio weight: 5/);
+});
+
+test("replaces inline document images with titled links and keeps actual images inline", () => {
+  const answer = "![Resume caption](/api/files/resume-id) ![Project diagram](/api/media/image-id)";
+  const normalized = replaceDocumentImagesWithLinks(answer, [
+    { title: "Rahul's Resume (PDF)", fileUrl: "/api/files/resume-id" }
+  ]);
+  assert.equal(normalized, "[Rahul's Resume (PDF)](/api/files/resume-id) ![Project diagram](/api/media/image-id)");
 });
 
 test("safe fallback keeps reviewed skills and project metrics when Neon is unavailable", () => {

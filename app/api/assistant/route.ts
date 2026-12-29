@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
-import { evidenceBlock, gatherPortfolioContext, sourcesBlock, type ContextGatheringResult } from "@/lib/site-context";
+import { evidenceBlock, gatherPortfolioContext, replaceDocumentImagesWithLinks, sourcesBlock, type ContextGatheringResult } from "@/lib/site-context";
 import { getSiteProfile } from "@/lib/content";
 import { runTextWithFallback } from "@/lib/ai-providers";
 import { markPortfolioAssistantTurnInterrupted, savePortfolioAssistantTurn } from "@/lib/portfolio-assistant-store";
@@ -71,7 +71,7 @@ function streamText(text: string, onCancel: () => Promise<void>) {
 }
 
 function normalizeProviderAnswer(answer: string, context: ContextGatheringResult) {
-  const withoutPlaceholderDomains = answer.replace(/https?:\/\/example\.com/g, "");
+  const withoutPlaceholderDomains = replaceDocumentImagesWithLinks(answer.replace(/https?:\/\/example\.com/g, ""), context.evidence);
   const hasSources = /\n\s*Sources\s*:?\s*\n/i.test(withoutPlaceholderDomains);
   if (hasSources) return withoutPlaceholderDomains;
   return `${withoutPlaceholderDomains.trim()}\n\nSources\n${sourcesBlock(context.evidence.slice(0, 6))}`;
