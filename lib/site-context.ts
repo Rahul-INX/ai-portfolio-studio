@@ -27,6 +27,7 @@ import {
 import { publicProfileCopy, publicProfileSummary } from "@/lib/public-copy";
 import type { ContentKind, SkillSignal } from "@/lib/types";
 import { prisma } from "@/lib/prisma";
+import { isVisualRequest, selectAssistantMedia } from "@/lib/assistant-media";
 
 export type SiteContextItem = CitationTarget & {
   id: string;
@@ -607,12 +608,23 @@ export async function gatherAllPortfolioEvidence(message: string): Promise<Conte
   );
 }
 
-export async function gatherPortfolioContext(message: string, currentPath = "/", limit = 7): Promise<ContextGatheringResult> {
+export async function gatherPortfolioContext(message: string, currentPath = "/", limit = 7, history: Array<{ role: "user" | "assistant"; content: string }> = []): Promise<ContextGatheringResult> {
   const items = await buildSiteContextItems();
   const queryTerms = terms(message);
   const normalizedPath = currentPath.split("?")[0].replace(/\/$/, "") || "/";
   const currentItem = items.find((item) => item.url.split("#")[0] === normalizedPath);
   const decision = classifyContextIntent(message, currentItem);
+  if (isVisualRequest(message)) {
+    const media = selectAssistantMedia(message, history, items)
+      ?? (!history.some((turn) => turn.role === "user") && currentItem && /^\s*(?:please\s+)?(?:show|display|open)\s+(?:me\s+)?(?:the|this|that)\s+(?:image|picture|screenshot|diagram|visual|photo)[.!?\s]*$/i.test(message)
+        ? selectAssistantMedia(`${message} ${currentItem.title}`, [], items)
+        : undefined);
+    return {
+      evidence: media ? [toEvidence(media, queryTerms, "Published media matched the visual request.", 0)] : [],
+      routeMap: items.map((item) => `${item.url} -> ${item.title}`).join("\n"),
+      decision: { currentPath: normalizedPath, usedCurrentPageOnly: false, reason: "Visual request matched against published media.", scopes: media ? [media.kind] : [] }
+    };
+  }
 
   const gathered = decision.search
     ? (

@@ -4,6 +4,7 @@ import { evidenceBlock, gatherPortfolioContext, replaceDocumentImagesWithLinks, 
 import { getSiteProfile } from "@/lib/content";
 import { runTextWithFallback } from "@/lib/ai-providers";
 import { markPortfolioAssistantTurnInterrupted, savePortfolioAssistantTurn } from "@/lib/portfolio-assistant-store";
+import { isVisualRequest } from "@/lib/assistant-media";
 
 const messageSchema = z.object({
   role: z.enum(["user", "assistant"]),
@@ -87,10 +88,18 @@ export async function POST(request: Request) {
   let context: ContextGatheringResult;
   let profile: Awaited<ReturnType<typeof getSiteProfile>>;
   try {
-    [context, profile] = await Promise.all([gatherPortfolioContext(parsed.data.message, parsed.data.path), getSiteProfile()]);
+    [context, profile] = await Promise.all([gatherPortfolioContext(parsed.data.message, parsed.data.path, 7, parsed.data.history?.slice(-10)), getSiteProfile()]);
   } catch {
     await savePortfolioAssistantTurn({ sessionId: parsed.data.sessionId, pagePath: parsed.data.path || "/", question: parsed.data.message, answer: "", provider: "unavailable", status: "FAILED" });
     return NextResponse.json({ error: "The portfolio assistant is temporarily unavailable." }, { status: 503 });
+  }
+  if (isVisualRequest(parsed.data.message)) {
+    const media = context.evidence[0];
+    const answer = media?.imageUrl && media.mediaCaption
+      ? `![${media.mediaCaption.replace(/[\[\]\n]/g, " ")}](${media.imageUrl})\n\nSources\n${sourcesBlock([media])}`
+      : "I couldn't find a matching published image. Please name the project or the visual you want to see.";
+    const capture = await savePortfolioAssistantTurn({ sessionId: parsed.data.sessionId, pagePath: context.decision.currentPath, question: parsed.data.message, answer, provider: "local-media" });
+    return new Response(streamText(answer, async () => { if (capture.assistantTurnId) await markPortfolioAssistantTurnInterrupted(capture.assistantTurnId); }), { headers: { ...streamHeaders, "X-Assistant-Mode": "local-media", "X-Interaction-Persisted": String(capture.persisted) } });
   }
   const contextBlock = evidenceBlock(context.evidence);
 

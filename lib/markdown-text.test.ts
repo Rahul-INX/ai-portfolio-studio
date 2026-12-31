@@ -22,8 +22,8 @@ test("MarkdownText does not turn unsafe or protocol-relative links into anchors"
 test("MarkdownText renders assistant media as a captioned inline image", () => {
   const html = renderToStaticMarkup(createElement(MarkdownText, { text: "![Architecture diagram](/api/media/asset-1)" }));
   assert.match(html, /<img[^>]+src="\/api\/media\/asset-1"/);
-  assert.match(html, /alt="Portfolio media"/);
-  assert.match(html, /<figcaption[^>]*>Architecture diagram<\/figcaption>/);
+  assert.match(html, /alt="Architecture diagram"/);
+  assert.match(html, />Architecture diagram<\/span>/);
   assert.match(html, /<details[^>]*>[\s\S]*<summary[^>]*>[\s\S]*src="\/api\/media\/asset-1"[\s\S]*<\/summary>[\s\S]*<\/details>/);
 });
 
