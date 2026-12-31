@@ -17,9 +17,17 @@ test("includes calibrated skill signals when they are explicitly set", () => {
 test("replaces inline document images with titled links and keeps actual images inline", () => {
   const answer = "![Resume caption](/api/files/resume-id) [![Linked resume caption](/api/files/resume-id)](/api/files/resume-id) ![Project diagram](/api/media/image-id)";
   const normalized = replaceDocumentImagesWithLinks(answer, [
-    { title: "Rahul's Resume (PDF)", fileUrl: "/api/files/resume-id" }
+    { title: "Rahul's Resume (PDF)", url: "/timeline#resume-downloads", fileUrl: "/api/files/resume-id" }
   ]);
   assert.equal(normalized, "[Rahul's Resume (PDF)](/api/files/resume-id) [Rahul's Resume (PDF)](/api/files/resume-id) ![Project diagram](/api/media/image-id)");
+});
+
+test("resolves image Markdown that points at an evidence page to that item's actual media URL", () => {
+  const answer = "![Conceptual diagram](/project/agentic-commerce-platform#overview)";
+  const normalized = replaceDocumentImagesWithLinks(answer, [
+    { title: "Agentic Commerce platform", url: "/project/agentic-commerce-platform#overview", imageUrl: "/api/media/diagram-1" }
+  ]);
+  assert.equal(normalized, "![Conceptual diagram](/api/media/diagram-1)");
 });
 
 test("safe fallback keeps reviewed skills and project metrics when Neon is unavailable", () => {

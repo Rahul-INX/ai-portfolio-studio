@@ -664,9 +664,14 @@ export function evidenceBlock(evidence: ContextEvidence[]) {
     .join("\n\n");
 }
 
-export function replaceDocumentImagesWithLinks(answer: string, evidence: Array<Pick<SiteContextItem, "title" | "fileUrl">>) {
+export function replaceDocumentImagesWithLinks(answer: string, evidence: Array<Pick<SiteContextItem, "title" | "url" | "imageUrl" | "fileUrl">>) {
+  const imageUrlsByPage = new Map(evidence.filter((item) => item.imageUrl).map((item) => [item.url, item.imageUrl!]));
+  const withResolvedImages = answer.replace(/!\[([^\]]*)\]\(([^)\s]+)\)/g, (markdown, _alt, url: string) => {
+    const imageUrl = imageUrlsByPage.get(url);
+    return imageUrl ? markdown.replace(url, imageUrl) : markdown;
+  });
   const titlesByFileUrl = new Map(evidence.filter((item) => item.fileUrl).map((item) => [item.fileUrl!, item.title]));
-  const withoutLinkedDocumentImages = answer.replace(/\[!\[([^\]]*)\]\(([^)\s]+)\)\]\(([^)\s]+)\)/g, (markdown, _alt, url: string) => {
+  const withoutLinkedDocumentImages = withResolvedImages.replace(/\[!\[([^\]]*)\]\(([^)\s]+)\)\]\(([^)\s]+)\)/g, (markdown, _alt, url: string) => {
     const title = titlesByFileUrl.get(url);
     return title ? `[${title}](${url})` : markdown;
   });
